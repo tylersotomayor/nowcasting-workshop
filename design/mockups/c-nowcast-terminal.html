@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>C — The nowcast terminal</title>
+<style>
+:root{
+  --bg:#0b0e14; --panel:#11151d; --panel2:#151a24; --edge:rgba(255,255,255,.09);
+  --ink:#e8eaf0; --muted:#8a93a6; --dim:#5b6474;
+  --blue:#3987e5; --orange:#d95926; --green:#0ca30c; --amber:#c98500; --red:#e66767;
+  --mono:'IBM Plex Mono',ui-monospace,'SF Mono',Menlo,monospace;
+  --sans:'Archivo',system-ui,-apple-system,sans-serif;
+  --wrap:74rem; --pad:clamp(1rem,3vw,2rem);
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+body{background:var(--bg);color:var(--ink);font-family:var(--sans);font-size:1rem;line-height:1.55;-webkit-font-smoothing:antialiased}
+a{color:var(--blue);text-decoration:none}
+.wrap{max-width:var(--wrap);margin:0 auto;padding-left:var(--pad);padding-right:var(--pad)}
+.mono{font-family:var(--mono)}
+.num{font-variant-numeric:tabular-nums}
+
+/* top strip */
+.strip{border-bottom:1px solid var(--edge);background:var(--panel);font-family:var(--mono);font-size:.7rem;color:var(--muted)}
+.strip .inner{display:flex;justify-content:space-between;padding:.45rem 0}
+.strip b{color:var(--ink);font-weight:500}
+.dot{display:inline-block;width:.5em;height:.5em;border-radius:50%;background:var(--green);margin-right:.45em;animation:pulse 2.4s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
+
+/* masthead */
+header{padding:1.1rem 0;border-bottom:1px solid var(--edge)}
+.mast{display:flex;justify-content:space-between;align-items:baseline}
+.brand{font-weight:700;letter-spacing:-.01em}
+.brand .mono{color:var(--blue);margin-right:.5rem}
+nav{display:flex;gap:1.4rem;font-family:var(--mono);font-size:.74rem}
+nav a{color:var(--muted)}
+nav a[aria-current]{color:var(--ink);border-bottom:1.5px solid var(--blue);padding-bottom:.15rem}
+
+/* hero = monitor wall */
+.wall{display:grid;grid-template-columns:1.35fr 1fr 1fr;gap:1px;background:var(--edge);border:1px solid var(--edge);margin-top:2rem}
+.tile{background:var(--panel);padding:1.1rem 1.2rem;min-height:9.5rem;display:flex;flex-direction:column;justify-content:space-between}
+.tile .lab{font-family:var(--mono);font-size:.66rem;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.tile .val{font-family:var(--mono);font-size:1.5rem;font-weight:500}
+.tile .sub{font-family:var(--mono);font-size:.68rem;color:var(--dim)}
+.tile svg{width:100%;height:34px;margin:.4rem 0}
+.tile.big{grid-row:span 2;background:var(--panel2);justify-content:center;gap:.6rem}
+.tile.big .val{font-size:3.6rem;letter-spacing:-.02em}
+.tile.big .val .pm{font-size:1.2rem;color:var(--muted)}
+.up{color:var(--green)}.dn{color:var(--red)}.am{color:var(--amber)}
+.countdown{background:var(--panel2)}
+.countdown .val{color:var(--amber)}
+@media(max-width:900px){.wall{grid-template-columns:1fr 1fr}.tile.big{grid-row:auto}}
+@media(max-width:560px){.wall{grid-template-columns:1fr}}
+
+/* pitch */
+.pitch{padding:2.6rem 0;max-width:46rem}
+h1{font-size:clamp(1.9rem,4.4vw,3rem);font-weight:700;letter-spacing:-.02em;line-height:1.1;margin-bottom:1rem}
+h1 .hl{color:var(--blue)}
+.pitch p{color:var(--muted)}
+.pitch b{color:var(--ink)}
+
+/* sessions */
+section{padding:1.4rem 0 0}
+h2{font-family:var(--mono);font-size:.72rem;font-weight:500;letter-spacing:.14em;text-transform:uppercase;color:var(--dim);margin-bottom:.9rem}
+.slist{border:1px solid var(--edge);background:var(--panel)}
+.srow{display:grid;grid-template-columns:4.5rem 1fr 17rem 6rem;gap:1rem;padding:.85rem 1.2rem;border-bottom:1px solid var(--edge);align-items:baseline;font-size:.95rem}
+.srow:last-child{border-bottom:0}
+.srow:hover{background:var(--panel2)}
+.srow .id{font-family:var(--mono);font-size:.76rem;color:var(--blue)}
+.srow .pr{font-family:var(--mono);font-size:.7rem;color:var(--muted)}
+.srow .st{font-family:var(--mono);font-size:.66rem;text-transform:uppercase;letter-spacing:.08em;text-align:right}
+.st .live{color:var(--green)}.st .dev{color:var(--dim)}
+@media(max-width:760px){.srow{grid-template-columns:3.4rem 1fr}.srow .pr,.srow .st{display:none}}
+
+footer{margin-top:3rem;border-top:1px solid var(--edge);padding:1.4rem 0 2.6rem;font-family:var(--mono);font-size:.7rem;color:var(--dim);display:flex;justify-content:space-between}
+</style>
+</head>
+<body>
+<div class="strip">
+  <div class="wrap inner">
+    <span><span class="dot"></span><b>LIVE</b> · instructor nowcast updating on release schedule</span>
+    <span class="num">2027-03-08 09:12 ET · next release: INITIAL CLAIMS THU 08:30</span>
+  </div>
+</div>
+
+<header>
+  <div class="wrap mast">
+    <div class="brand"><span class="mono">/nowcast</span>Nowcasting with High-Frequency Data</div>
+    <nav><a aria-current="page" href="#">monitor</a><a href="#">sessions</a><a href="#">practica</a><a href="#">interactives</a><a href="#">capstone</a></nav>
+  </div>
+</header>
+
+<main class="wrap">
+  <div class="wall" role="img" aria-label="Monitor wall of live indicators surrounding the current GDP nowcast">
+    <div class="tile big">
+      <div class="lab">Current-quarter GDP nowcast · 2027Q1</div>
+      <div class="val num up">+1.8<span class="pm"> ±1.1</span></div>
+      <div class="sub">GDPNow +2.0 · NY Fed +1.7 · last revision: retail sales <span class="up">+0.12</span></div>
+    </div>
+    <div class="tile countdown">
+      <div class="lab">Advance estimate in</div>
+      <div class="val num">T−23 days</div>
+      <div class="sub">BEA · 2027-04-29 08:30 ET</div>
+    </div>
+    <div class="tile">
+      <div class="lab">Initial claims · weekly</div>
+      <svg data-spark="1" data-color="#3987e5"></svg>
+      <div class="val num">218K <span class="dn" style="font-size:.75rem">▼3K</span></div>
+    </div>
+    <div class="tile">
+      <div class="lab">Electricity load · hourly, SA</div>
+      <svg data-spark="2" data-color="#d95926"></svg>
+      <div class="val num">98.4 <span class="up" style="font-size:.75rem">▲0.6</span></div>
+    </div>
+    <div class="tile">
+      <div class="lab">News sentiment · daily, LLM</div>
+      <svg data-spark="3" data-color="#c98500"></svg>
+      <div class="val num">+0.31 <span class="up" style="font-size:.75rem">▲</span></div>
+    </div>
+  </div>
+
+  <div class="pitch">
+    <h1>The economy publishes itself continuously. <span class="hl">Learn to listen.</span></h1>
+    <p>An eight-session workshop where you build everything on this screen: the Kalman engine,
+    the factor model, the sentiment index, the dashboard itself — then <b>go head-to-head with
+    the Fed's nowcasts</b> on live data. Every number above is a thing you will construct.</p>
+  </div>
+
+  <section>
+    <h2>Sessions</h2>
+    <div class="slist">
+      <div class="srow"><span class="id">S01</span><span><a href="#">The nowcasting problem · state space &amp; the Kalman filter</a></span><span class="pr">P0 sealed envelope</span><span class="st"><span class="live">● live</span></span></div>
+      <div class="srow"><span class="id">S02</span><span>Dynamic factor models · weekly economic trackers</span><span class="pr">P1 weekly tracker</span><span class="st"><span class="dev">dev</span></span></div>
+      <div class="srow"><span class="id">S03</span><span>Seasonal adjustment at high frequency</span><span class="pr">P2 electricity load</span><span class="st"><span class="dev">dev</span></span></div>
+      <div class="srow"><span class="id">S04</span><span>Text as data · LLM sentiment indicators</span><span class="pr">P3 sentiment index</span><span class="st"><span class="dev">dev</span></span></div>
+      <div class="srow"><span class="id">S05</span><span>ML for time series · foundation models</span><span class="pr">P4 horse race</span><span class="st"><span class="dev">dev</span></span></div>
+      <div class="srow"><span class="id">S06</span><span>Nonlinear tools · Markov switching, MIDAS, growth-at-risk</span><span class="pr">—</span><span class="st"><span class="dev">dev</span></span></div>
+      <div class="srow"><span class="id">S07</span><span>Capstone sprint · assembling the dashboard</span><span class="pr">capstone</span><span class="st"><span class="dev">dev</span></span></div>
+      <div class="srow"><span class="id">S08</span><span>Demo day · your nowcast vs. the pros</span><span class="pr">capstone ships</span><span class="st"><span class="dev">dev</span></span></div>
+    </div>
+  </section>
+</main>
+
+<footer class="wrap">
+  <span>nowcasting.tylersotomayor.com</span>
+  <span>Tyler Sotomayor · Columbia University</span>
+</footer>
+
+<script>
+document.querySelectorAll('[data-spark]').forEach(svg=>{
+  let s=+svg.dataset.spark*7919;const rng=()=>{s|=0;s=(s+0x6D2B79F5)|0;let t=Math.imul(s^(s>>>15),1|s);t=(t+Math.imul(t^(t>>>7),61|t))^t;return((t^(t>>>14))>>>0)/4294967296};
+  const n=40;let v=0;const pts=[];for(let i=0;i<n;i++){v+=(rng()-.48)*2;pts.push(v)}
+  const lo=Math.min(...pts),hi=Math.max(...pts),W=200,H=34;
+  const d=pts.map((p,i)=>`${i/(n-1)*W},${H-3-(p-lo)/(hi-lo)*(H-6)}`).join('L');
+  svg.setAttribute('viewBox',`0 0 ${W} ${H}`);svg.setAttribute('preserveAspectRatio','none');
+  svg.innerHTML=`<path d="M${d}" fill="none" stroke="${svg.dataset.color}" stroke-width="1.6"/>`;
+});
+</script>
+</body>
+</html>

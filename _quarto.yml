@@ -1,0 +1,37 @@
+project:
+  type: website
+  output-dir: _site
+
+website:
+  title: "Nowcasting with High-Frequency Data"
+  description: "A hands-on workshop: from the Kalman filter to a live nowcasting dashboard."
+  navbar:
+    background: light
+    left:
+      - href: index.qmd
+        text: Home
+      - href: sessions/index.qmd
+        text: Sessions
+      - href: practica/index.qmd
+        text: Practica
+      - href: interactives/index.qmd
+        text: Interactives
+      - href: capstone/index.qmd
+        text: Capstone
+    right:
+      - href: https://tylersotomayor.com
+        text: tylersotomayor.com
+  page-footer:
+    center: "Nowcasting with High-Frequency Data — Tyler Sotomayor, Columbia University"
+
+format:
+  html:
+    theme:
+      light: [flatly, theme.scss]
+      dark: [flatly, theme.scss, theme-dark.scss]
+    toc: true
+    html-math-method: katex
+    include-in-header:
+      text: |
+        <link rel="preconnect" href="https://fonts.googleapis.com">
+        <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;800&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">

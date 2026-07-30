@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>B — The vintage ledger</title>
+<style>
+:root{
+  --paper:#fdfdfb; --ink:#1a1a18; --muted:#6b6a64; --rule:#d8d6cd;
+  --grid:rgba(26,26,24,.045); --gridmajor:rgba(26,26,24,.08);
+  --pencil:#b3261e; --pencil-wash:rgba(179,38,30,.07);
+  --serif:'Iowan Old Style','Palatino Linotype',Palatino,Georgia,serif;
+  --mono:'IBM Plex Mono',ui-monospace,Menlo,monospace;
+  --wrap:62rem; --pad:clamp(1.25rem,4vw,2.5rem);
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+body{
+  color:var(--ink);font-family:var(--serif);font-size:1.09rem;line-height:1.62;
+  background:
+    linear-gradient(var(--gridmajor) 1px,transparent 1px),
+    linear-gradient(90deg,var(--gridmajor) 1px,transparent 1px),
+    linear-gradient(var(--grid) 1px,transparent 1px),
+    linear-gradient(90deg,var(--grid) 1px,transparent 1px),
+    var(--paper);
+  background-size:80px 80px,80px 80px,16px 16px,16px 16px;
+  -webkit-font-smoothing:antialiased;
+}
+a{color:var(--ink)}
+.wrap{max-width:var(--wrap);margin:0 auto;padding-left:var(--pad);padding-right:var(--pad)}
+.mono{font-family:var(--mono)}
+
+/* folio masthead */
+.folio{border-bottom:2.5px solid var(--ink);padding:1rem 0 .7rem}
+.folio .inner{display:flex;justify-content:space-between;align-items:baseline;font-family:var(--mono);font-size:.72rem;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.folio .inner b{color:var(--ink)}
+nav{display:flex;gap:1.5rem;border-bottom:1px solid var(--rule);padding:.55rem 0;font-family:var(--mono);font-size:.74rem}
+nav a{text-decoration:none;color:var(--muted)}
+nav a[aria-current]{color:var(--pencil);font-weight:600}
+
+/* hero */
+.hero{padding:4.5rem 0 3rem;border-bottom:1px solid var(--rule)}
+.kick{font-family:var(--mono);font-size:.72rem;letter-spacing:.14em;text-transform:uppercase;color:var(--pencil)}
+h1{font-size:clamp(2.5rem,5.6vw,4.1rem);font-weight:500;line-height:1.07;letter-spacing:-.015em;margin:.9rem 0 1.4rem;max-width:20ch}
+h1 em{font-style:italic}
+.lede{max-width:40rem;color:var(--muted)}
+.lede strong{color:var(--ink);font-weight:600}
+
+/* the revision — signature */
+.revision{margin:2.4rem 0 0;display:inline-block;background:var(--paper);border:1px solid var(--rule);padding:1.2rem 1.6rem;box-shadow:4px 4px 0 var(--pencil-wash)}
+.revision .cap{font-family:var(--mono);font-size:.68rem;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin-bottom:.5rem}
+.revision .line{font-family:var(--mono);font-size:1.35rem;display:flex;align-items:baseline;gap:.9rem;flex-wrap:wrap}
+.revision .dead{position:relative;color:var(--muted)}
+.revision .dead::after{content:"";position:absolute;left:-3%;right:-3%;top:54%;height:2.5px;background:var(--pencil);transform:rotate(-4deg)}
+.revision .arrow{color:var(--pencil)}
+.revision .final{font-weight:600}
+.revision .note{font-family:var(--serif);font-style:italic;font-size:.92rem;color:var(--pencil);margin-top:.55rem}
+
+/* sections */
+section{padding:3.2rem 0 0}
+h2{font-family:var(--serif);font-size:1.05rem;font-weight:600;letter-spacing:.01em;display:flex;align-items:baseline;gap:.7rem;margin-bottom:1.3rem}
+h2 .sec{font-family:var(--mono);color:var(--pencil);font-size:.85rem}
+h2::after{content:"";flex:1;border-bottom:1px solid var(--rule);transform:translateY(-4px)}
+
+/* syllabus table */
+table{width:100%;border-collapse:collapse;background:rgba(253,253,251,.6)}
+th{font-family:var(--mono);font-size:.68rem;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);text-align:left;font-weight:500;padding:.45rem .6rem;border-bottom:1.5px solid var(--ink)}
+td{padding:.72rem .6rem;border-bottom:1px solid var(--rule);vertical-align:baseline}
+td.n{font-family:var(--mono);font-size:.8rem;color:var(--muted);width:2.6rem}
+td.t{font-weight:500}
+td.t a{text-decoration:underline;text-decoration-color:var(--pencil);text-underline-offset:3px}
+td.p{font-family:var(--mono);font-size:.76rem;color:var(--muted)}
+tr:hover td{background:var(--pencil-wash)}
+
+/* margin-note layout for practica */
+.two{display:grid;grid-template-columns:2fr 1fr;gap:2.5rem}
+@media(max-width:760px){.two{grid-template-columns:1fr}}
+.marginalia{font-size:.92rem;font-style:italic;color:var(--muted);border-left:2px solid var(--pencil);padding-left:1rem;height:fit-content}
+.marginalia b{color:var(--pencil);font-style:normal;font-family:var(--mono);font-size:.7rem;letter-spacing:.1em;text-transform:uppercase}
+.practica p{max-width:38rem}
+.practica .item{margin-bottom:.9rem}
+.practica .item .pn{font-family:var(--mono);font-size:.76rem;color:var(--pencil);margin-right:.6rem}
+
+footer{margin-top:4rem;border-top:2.5px solid var(--ink);padding:1rem 0 3rem;font-family:var(--mono);font-size:.72rem;color:var(--muted);display:flex;justify-content:space-between}
+</style>
+</head>
+<body>
+<div class="folio">
+  <div class="wrap inner">
+    <span><b>Nowcasting with High-Frequency Data</b> · a workshop in real-time macroeconometrics</span>
+    <span>Columbia University · Spring 2027 · Vol. I</span>
+  </div>
+</div>
+<nav class="wrap">
+  <a aria-current="page" href="#">Front matter</a><a href="#">Sessions</a><a href="#">Practica</a><a href="#">Interactives</a><a href="#">Capstone</a>
+</nav>
+
+<main class="wrap">
+  <div class="hero">
+    <div class="kick">§0 · Front matter</div>
+    <h1>The first estimate is <em>always</em> wrong. Learn to make a better one.</h1>
+    <p class="lede">Official statistics arrive late and change after the fact. This workshop
+    is a course in <strong>estimating the present honestly</strong> — state space models, factor
+    structure, text, and machine learning, disciplined by the data as it actually looked at the
+    time, never as it was later revised.</p>
+
+    <div class="revision" role="img" aria-label="US GDP growth 2008Q4: advance estimate minus 3.8 percent, corrected over vintages to minus 8.5 percent">
+      <div class="cap">U.S. real GDP growth, 2008Q4 — by vintage</div>
+      <div class="line">
+        <span class="dead">−3.8%</span>
+        <span class="arrow">→</span>
+        <span class="dead">−6.2%</span>
+        <span class="arrow">→</span>
+        <span class="final">−8.5%</span>
+      </div>
+      <div class="note">the advance estimate missed the Great Recession's depth by 4.7 points —
+      every backtest in this course uses the vintage, not the revision.</div>
+    </div>
+  </div>
+
+  <section>
+    <h2><span class="sec">§1</span> Syllabus, day by day</h2>
+    <table>
+      <thead><tr><th></th><th>Session</th><th>Practicum</th></tr></thead>
+      <tbody>
+        <tr><td class="n">i</td><td class="t"><a href="#">The nowcasting problem; state space &amp; the Kalman filter</a></td><td class="p">P0 · the sealed envelope</td></tr>
+        <tr><td class="n">ii</td><td class="t">Dynamic factor models; weekly economic trackers</td><td class="p">P1 · a weekly tracker from FRED</td></tr>
+        <tr><td class="n">iii</td><td class="t">Seasonal adjustment at high frequency</td><td class="p">P2 · hourly electricity load</td></tr>
+        <tr><td class="n">iv</td><td class="t">Text as data; LLM sentiment indicators</td><td class="p">P3 · a daily sentiment index</td></tr>
+        <tr><td class="n">v</td><td class="t">Machine learning; time-series foundation models</td><td class="p">P4 · the horse race</td></tr>
+        <tr><td class="n">vi</td><td class="t">Nonlinear tools; Markov switching, MIDAS, growth-at-risk</td><td class="p">—</td></tr>
+        <tr><td class="n">vii</td><td class="t">Capstone sprint; assembling the dashboard</td><td class="p">capstone</td></tr>
+        <tr><td class="n">viii</td><td class="t">Demo day; nowcasts against the professionals</td><td class="p">capstone ships</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section>
+    <h2><span class="sec">§2</span> The practica</h2>
+    <div class="two">
+      <div class="practica">
+        <p class="item"><span class="pn">P0–P4</span>Five projects, each ending in a public artifact:
+        a weekly tracker, a seasonal-adjustment study, a sentiment index, a forecasting horse race —
+        every one reproducible from a clean checkout, every backtest vintage-honest.</p>
+        <p class="item"><span class="pn">★</span>The capstone is a live nowcasting dashboard —
+        fresh data on a schedule, a current-quarter GDP estimate with honest uncertainty,
+        benchmarked against the Atlanta Fed's GDPNow on the same axes.</p>
+      </div>
+      <aside class="marginalia">
+        <b>Marginal note.</b> Every practicum ships with a fully worked instructor build —
+        the benchmark a finished project is measured against. Built as teacher and student.
+      </aside>
+    </div>
+  </section>
+</main>
+
+<footer class="wrap">
+  <span>nowcasting.tylersotomayor.com</span>
+  <span>Tyler Sotomayor · set in the tradition of the journals it cites</span>
+</footer>
+</body>
+</html>

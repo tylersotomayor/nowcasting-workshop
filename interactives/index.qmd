@@ -1,0 +1,15 @@
+---
+title: "Interactives"
+toc: false
+---
+
+Explorable versions of the course's hardest ideas. Everything runs in your
+browser — no installs, no server.
+
+| Explorable | Idea it teaches | Session | Status |
+|------------|-----------------|---------|--------|
+| [Kalman filter playground](kalman-playground.qmd) | Signal vs. noise, the gain as attention, the ragged edge | 1 | live |
+| STL decomposition explorer | What "seasonally adjusted" actually does | 3 | in development |
+| MIDAS weight visualizer | How lag polynomials weight high-frequency data | 6 | in development |
+
+: {tbl-colwidths="[30,45,10,15]"}

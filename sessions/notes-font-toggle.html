@@ -1,0 +1,40 @@
+<script>
+(function () {
+  var KEY = "nw-notes-font";
+  var root = document.documentElement;
+
+  function apply(choice) {
+    if (choice === "palatino") root.setAttribute("data-notes-font", "palatino");
+    else root.removeAttribute("data-notes-font");
+    document.querySelectorAll(".notes-font-toggle button").forEach(function (b) {
+      b.setAttribute("aria-pressed", String(b.dataset.font === choice));
+    });
+  }
+
+  var saved = null;
+  try { saved = localStorage.getItem(KEY); } catch (e) {}
+  var current = saved === "palatino" ? "palatino" : "lm";
+  apply(current);
+
+  var header = document.getElementById("title-block-header");
+  if (!header) return;
+
+  var bar = document.createElement("div");
+  bar.className = "notes-font-toggle";
+  bar.innerHTML =
+    '<span class="lab">type</span>' +
+    '<button type="button" data-font="lm">Latin Modern</button>' +
+    '<button type="button" data-font="palatino">Palatino</button>';
+  header.appendChild(bar);
+
+  bar.addEventListener("click", function (e) {
+    var btn = e.target.closest("button[data-font]");
+    if (!btn) return;
+    current = btn.dataset.font;
+    try { localStorage.setItem(KEY, current); } catch (e2) {}
+    apply(current);
+  });
+
+  apply(current);
+})();
+</script>
