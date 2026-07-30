@@ -9,7 +9,7 @@ interactive elements), a LaTeX-compiled PDF, and reveal.js slides.
 | # | Session | Materials | Status |
 |---|---------|-----------|--------|
 | 1 | The nowcasting problem; state space models & the Kalman filter | [notes](01-state-space-kalman/notes.qmd) · [slides](01-state-space-kalman/slides.qmd) · [playground](../interactives/kalman-playground.qmd) | live |
-| 2 | Dynamic factor models; weekly economic trackers (Lewis et al. 2020) | — | in development |
+| 2 | Dynamic factor models; weekly economic trackers (Lewis et al. 2022) | [notes](02-dynamic-factor-models/notes.qmd) · [slides](02-dynamic-factor-models/slides.qmd) · [P1](../practica/p1-weekly-tracker/index.qmd) | live |
 | 3 | Seasonal adjustment of high-frequency data (STL / MSTL / TBATS) | — | in development |
 | 4 | Text as data: from VADER to LLM-based sentiment indicators | — | in development |
 | 5 | ML for time series + time-series foundation models | — | in development |
