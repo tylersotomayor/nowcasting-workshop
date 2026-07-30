@@ -10,7 +10,7 @@ looks like — alongside the assignment scaffold. Built as teacher *and* student
 | # | Practicum | Deliverable | Session | Status |
 |---|-----------|-------------|---------|--------|
 | P0 | Environment + the sealed envelope | Working Python env; a naive current-quarter GDP nowcast, committed and sealed until demo day | 1 | in development |
-| P1 | Weekly economic tracker | A weekly activity index from FRED data, à la Lewis et al. (2022) | 2 | in development |
+| P1 | [Weekly economic tracker](p1-weekly-tracker/index.qmd) | A weekly activity index from FRED data, à la Lewis et al. (2022) — [instructor build](p1-weekly-tracker/build/index.qmd) · [journal](p1-weekly-tracker/journal.qmd) | 2 | live |
 | P2 | Seasonal adjustment at high frequency | Hourly electricity load, seasonally adjusted three ways, published as an interactive decomposition | 3 | in development |
 | P3 | A daily sentiment index | News-text sentiment via lexicons *and* LLM annotation, validated against a market outcome | 4 | in development |
 | P4 | The foundation-model horse race | Gradient boosting vs. zero-shot Chronos/TimesFM on macro data, with vintage-honest backtesting | 5 | in development |
