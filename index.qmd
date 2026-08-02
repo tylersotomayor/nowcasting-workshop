@@ -10,10 +10,10 @@ format:
 <div class="nw-hero">
   <div class="eyebrow">Columbia University · Workshop · Spring 2027</div>
   <h1>Reading the economy in real time.</h1>
-  <p class="lede">GDP arrives a month late and gets revised for years. Claims arrive weekly,
-  electricity hourly, search behavior daily. <strong>This workshop teaches you to build the
-  machine that turns that flood into a number</strong> — from the Kalman filter to a live
-  nowcasting dashboard benchmarked against the Fed's.</p>
+  <p class="lede">Most measures of economic activity are published after the period they
+  describe and revised later. This workshop asks what can be learned before then from weekly
+  and daily indicators. We develop the methods step by step, beginning with state-space models
+  and ending with a real-time estimate of GDP.</p>
 </div>
 
 <div class="nw-instrument" aria-label="A filtered estimate with an uncertainty band that fans out past today into the forecast region">
@@ -33,7 +33,7 @@ format:
 </div>
 
 <div class="nw-sessions">
-  <h2>Eight sessions, five practica, one dashboard</h2>
+  <h2>Course schedule</h2>
   <div class="nw-row"><span class="n">01</span><span class="t"><a href="sessions/01-state-space-kalman/notes.html">The nowcasting problem · state space &amp; the Kalman filter</a></span><span class="p">P0 — the sealed envelope</span></div>
   <div class="nw-row"><span class="n">02</span><span class="t">Dynamic factor models · weekly economic trackers</span><span class="p">P1 — a weekly tracker from FRED</span></div>
   <div class="nw-row"><span class="n">03</span><span class="t">Seasonal adjustment at high frequency</span><span class="p">P2 — hourly electricity load</span></div>
