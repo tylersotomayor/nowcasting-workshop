@@ -1,0 +1,56 @@
+% Top: a raw weekly series with annual seasonality and a genuine collapse.
+% Bottom: its 52-week log difference. The seasonal pattern cancels; the
+% collapse enters in trailing-year units and echoes, sign-flipped, one year
+% later.
+\documentclass[border=3pt]{standalone}
+\input{nwfig}
+\directlua{dofile("fig-yoy-echo-data.lua")}
+\begin{document}
+\begin{tikzpicture}
+
+\begin{groupplot}[
+  group style={group size=1 by 2, vertical sep=1.05cm},
+  nwaxis,
+  width=12.4cm,
+  xmin=0, xmax=209,
+]
+
+% ————— panel 1: the raw level —————
+\nextgroupplot[
+  height=4.6cm,
+  ymin=60, ymax=135,
+  ylabel={weekly level},
+  ytick={70,90,110,130},
+]
+\addplot[nwBlue, line width=1.0pt] coordinates {\nwYoLevel};
+
+\node[text=nwMut, font=\footnotesize, anchor=south] at (axis cs:40,116)
+  {annual seasonal pattern};
+\node[text=nwOrange, font=\footnotesize, anchor=west] at (axis cs:121,72)
+  {genuine collapse};
+\draw[nwOrange, line width=0.6pt, -{Stealth[length=4pt,width=3pt]}]
+  (axis cs:120,72) -- (axis cs:111,70.5);
+
+% ————— panel 2: the 52-week log difference —————
+\nextgroupplot[
+  height=4.9cm,
+  ymin=-42, ymax=42,
+  xlabel={week},
+  ylabel={52-week log difference (\%)},
+  ytick={-30,0,30},
+]
+\addplot[nwMut, line width=0.5pt, forget plot] coordinates {(0,0) (209,0)};
+\addplot[nwBlue, line width=1.0pt] coordinates {\nwYoYoy};
+
+\node[text=nwMut, font=\footnotesize, anchor=south] at (axis cs:78,7)
+  {seasonality gone};
+\node[text=nwOrange, font=\footnotesize, anchor=north] at (axis cs:106,-33)
+  {the collapse, in trailing-year units};
+\node[text=nwOrange, font=\footnotesize, anchor=south] at (axis cs:163,32)
+  {its echo, one year later};
+\draw[nwOrange, line width=0.6pt, -{Stealth[length=4pt,width=3pt]}]
+  (axis cs:161,31) -- (axis cs:158,26.5);
+
+\end{groupplot}
+\end{tikzpicture}
+\end{document}

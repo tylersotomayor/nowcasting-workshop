@@ -1,373 +1,1083 @@
 
 ::: {.content-visible unless-format="pdf"}
-::: {.callout-note}
-These notes pair with the [slides](slides.qmd) and with
+::: {.callout-note appearance="simple" icon=false}
+These notes pair with the [slides](slides.qmd), the interactive
+[factor model playground](../../interactives/factor-playground.qmd), and
 [Practicum 1](../../practica/p1-weekly-tracker/index.qmd), whose
 [instructor build](../../practica/p1-weekly-tracker/build/index.qmd) is the
-running example of everything derived here. The PDF is under "Other Formats."
+running real-data example. The PDF version, compiled from the same source, is
+under "Other Formats."
 :::
 :::
 
-## From One Indicator to Many
+Suppose it is Thursday morning and weekly initial unemployment claims have
+just been released above the model's expectation. Continued claims, released
+in the same report, came in close to expectation. Earlier in the week, bank
+credit and consumer loans moved sideways. Session 1 tells us exactly how any
+*one* of these releases should update an estimate of current activity. It does
+not tell us what to do when four of them speak at once and do not fully
+agree, let alone the ten weekly series behind the published Weekly Economic
+Index or the roughly 130 monthly series of a research panel.
 
-Session 1 built a machine — the Kalman filter — that optimally reads *one*
-noisy indicator of a latent state. Real nowcasting reads dozens. The
-Federal Reserve's staff track hundreds of series; the FRED-MD research dataset
-alone curates 127 monthly indicators. This session is about the modeling
-structure that turns "hundreds of correlated series" from a curse into the
-entire source of our statistical power.
+The temptation is to treat the panel's correlation as a nuisance: pick the
+best indicator, or average everything. This session develops the opposite
+view. The correlation across series *is* the signal. A small number of common
+forces move employment, production, sales, and credit together, and a model
+built around that fact, the dynamic factor model, turns a wide, ragged,
+correlated panel into exactly the kind of state-space system whose filtering,
+uncertainty, and news accounting Session 1 already solved.
 
-The starting point is one of the oldest and most robust stylized facts in
-macroeconomics: [comovement]{.glossary-term data-term="comovement"}. When
-activity turns, it turns *everywhere* —
-employment, production, income, sales, credit, freight — not identically, but
-together. @burns1946measuring built the NBER's business cycle chronology on
-this observation decades before anyone could formalize it;
-@sargent1977business supplied the formalization, showing that a small number
-of common "index" processes account for the bulk of the covariation among
-U.S. aggregates. The modern statement is blunt: **the business cycle is
-low-dimensional**. A handful of latent factors — often just one — drive the
-common movements of everything we can measure.
+By the end of the session, you should be able to:
 
-If that is true, then the right response to "too many series" is not variable
-selection but *aggregation*: model every series as a noisy witness to a small
-common state, and let the filter weigh the testimony. You saw the payoff in
-miniature in the P1 instructor build, where four public series and one factor
+1. write a static factor model, state its assumptions, and split any series'
+   variance into a common and an idiosyncratic share;
+2. explain what a factor model does and does not identify, and choose a
+   normalization deliberately;
+3. estimate factors by principal components, explain when averaging over many
+   series works and when correlated noise defeats it, and choose the number of
+   factors;
+4. cast a dynamic factor model in state space so that the Kalman filter
+   delivers ragged-edge factor estimates, uncertainty bands, a likelihood, and
+   a release-level news decomposition, and select among the three standard
+   estimation strategies; and
+5. build a weekly economic tracker from public data and criticize its design:
+   transformation, calibration window, scaling, and failure modes.
+
+The session assumes Session 1 in full: the state-space form, the Kalman
+filter and smoother, missing-observation handling, the aggregation weights,
+and the Gaussian conditioning lemma. It also assumes basic facts about
+covariance matrices. Eigenvalues appear in one specific role, and the meaning
+needed for that role is explained where it arises. The
+[Practicum 1](../../practica/p1-weekly-tracker/index.qmd) build is used as a
+recurring example; its numbers are quoted as computed there.
+
+## From One Indicator to a Panel {#sec-panel}
+
+### Three Ways to Fail with Many Series
+
+Session 1's filter needs a model before it can weigh evidence: given $T$, $Z$,
+$Q$, and $H$, the gain follows. With one indicator those matrices could be
+written down by hand. A production nowcast does not have one indicator. The
+Federal Reserve staff track hundreds of series; the
+[FRED-MD research panel]{.footnote-term data-index="FRED-MD"}^[FRED-MD is a
+public, monthly-updated panel of roughly 130 monthly U.S. macroeconomic
+series, distributed with standard transformation codes so that factor-model
+results can be replicated and compared across papers.] curates about 130
+monthly indicators for exactly this kind of work [@mccracken2016fredmd]. Before building the right model for such
+a panel, it is worth seeing precisely how the obvious shortcuts fail.
+
+**Use only the best series.** Choosing a single indicator discards every other
+series' information. Session 1's machinery then applies, but the estimate
+inherits all of that indicator's idiosyncrasies: every strike, definitional
+change, or sampling problem in the chosen series moves the activity estimate
+one for one.
+
+**Average everything.** An equally weighted average at least uses the panel,
+but it ignores what Session 1 taught: series differ in how much of their
+movement is information and how much is noise. Averaging also has no answer
+for the [ragged edge]{.footnote-term data-index="ragged edge"}^[The ragged
+edge, from Session 1, is the staircase of missing values at the end of a
+real-time panel caused by series being released on different schedules.]:
+an average over whichever series happen to be available changes its meaning
+from week to week.
+
+**Regress GDP on the panel.** Ordinary regression asks the data to estimate
+one coefficient per series. With quarterly GDP as the dependent variable there
+are perhaps a hundred usable observations and, in a wide panel, more
+regressors than data points. Worse, the regressors are strongly correlated
+with one another, so the coefficients that fit best are erratic combinations
+with no stable interpretation. The regression treats the panel's correlation
+as collinearity: a difficulty to be fought.
+
+All three failures point at the same missing ingredient: a model of *why* the
+series are correlated.
+
+### Comovement Is the Signal
+
+The empirical fact that rescues the wide panel is
+[comovement]{.glossary-term data-term="comovement"}: when aggregate activity
+turns, employment, production, income, sales, freight, and credit turn
+together, not identically and not simultaneously to the week, but visibly
+and persistently. @burns1946measuring built the NBER's business-cycle
+chronology on that observation long before it had a statistical form.
+@sargent1977business gave it one, showing that a small number of common
+"index" processes account for the bulk of the covariation among U.S.
+aggregates. The modern statement is blunt: the business cycle is
+low-dimensional. A handful of common forces, often a single one, drive the
+shared movement of everything we can measure.
+
+@fig-comovement shows the claim in stylized form. Eight standardized series
+share one underlying activity factor; each adds its own noise. No single
+series is a clean reading, yet the common swing is unmistakable across the
+panel, except in the last series, which barely participates.
+
+::: {#fig-comovement}
+::: {.content-visible when-format="html"}
+![](/sessions/02-dynamic-factor-models/figures/fig-comovement.svg){fig-alt="Small-multiple panel of eight standardized series that rise and fall together around one common cycle, with one series moving mostly on its own."}
+:::
+::: {.content-visible unless-format="html"}
+![](/sessions/02-dynamic-factor-models/figures/fig-comovement.pdf)
+:::
+[Comovement in a stylized panel]{.smallcaps}. Eight standardized series generated from one common factor plus independent noise. The shared cycle is visible in every panel but the last, whose loading is near zero: that series is almost entirely its own story.
+:::
+
+If comovement is real, then the correct response to "too many series" is not
+selection but aggregation with a model: treat every series as a noisy witness
+to a small common state, and let the model decide how much each witness'
+testimony is worth. You have already seen this succeed in miniature. The
+Practicum 1 build combined four public weekly series into one factor and
 reproduced the official ten-series Weekly Economic Index with correlation
-0.90. This session builds the machinery properly.
+0.90. The rest of this session builds the machinery behind that result, and
+explains the episodes where the four-series version failed.
+
+The first step is the smallest model in which cross-series correlation is
+signal rather than nuisance.
 
 ## The Static Factor Model {#sec-static}
 
-### The Model
+### One Equation, Two Kinds of Variation
 
-Let $x_t \in \mathbb{R}^N$ be a vector of $N$ observed series, standardized,
-and $f_t \in \mathbb{R}^r$ a vector of $r \ll N$ latent common factors:
+Let $x_\tau$ be an $N\times1$ vector of observed series for reference period
+$\tau$, each already transformed to be
+[standardized]{.footnote-term data-index="standardized"}^[A standardized
+series has had its sample mean subtracted and been divided by its sample
+standard deviation, so it is measured in standard-deviation units with mean
+zero. Which sample supplies the mean and standard deviation turns out to
+matter; @sec-tracker returns to that choice.] and stationary. The
+[static factor model]{.glossary-term data-term="static-factor-model"} writes
+each series as a linear combination of $k\ll N$ common factors plus a
+series-specific remainder:
 
 $$
-x_t \;=\; \Lambda f_t + e_t,
+x_\tau=\Lambda f_\tau+e_\tau .
 $$ {#eq-static}
 
-This [static factor model]{.glossary-term data-term="static-factor-model"}
-separates shared movement from series-specific variation. Here $\Lambda$
-($N \times r$) holds the [factor loadings]{.glossary-term
-data-term="factor-loading"} — series $i$'s exposure to each common factor — and
-$e_t$ is the [idiosyncratic component]{.glossary-term
-data-term="idiosyncratic-component"}:
-measurement error, sector-specific shocks, everything not common. The core
-assumptions are that factors and idiosyncratics are uncorrelated, and that the
-idiosyncratics are (at most weakly) correlated with one another. The *exact*
-factor model takes $\operatorname{Var}(e_t)$ diagonal; the *approximate*
-factor model of @bai2002determining tolerates limited cross-correlation, which
-is the realistic case — initial and continued claims share labor-market noise
-no factor should be forced to absorb.
+Read @eq-static one object at a time. The $k\times1$ vector $f_\tau$ collects
+the common factors: latent forces, in the sense of Session 1's states, that
+many series feel at once. The $N\times k$ matrix $\Lambda$ holds the
+[factor loadings]{.glossary-term data-term="factor-loading"}; its $i$th row
+$\lambda_i'$ says how strongly, and with what sign, series $i$ responds to
+each factor. The remainder $e_\tau$ is the
+[idiosyncratic component]{.glossary-term data-term="idiosyncratic-component"}:
+sampling error, sector-specific shocks, definitional quirks: everything in
+series $i$ that is not broadly shared. "Static" refers to the equation's form,
+not to the data: the factors may be highly persistent, but each period's
+observation depends only on that period's factor.
 
-Variance-decompose series $i$: with everything standardized,
-$1 = \lVert\lambda_i\rVert^2\operatorname{Var}(f) + \sigma^2_{e,i}$ — each
-series splits into a [common share]{.glossary-term data-term="common-share"}
-and an idiosyncratic share. Good
-nowcasting indicators are ones with high common shares; a series can be
-individually fascinating and nearly useless in a factor model because its
-variation is mostly its own.
+The model's assumptions parallel Session 1's, and it is worth stating them
+with the same care.
 
-### The Rotation Problem
+::: {#assumptions-session2 .assumptions}
+[]{#assumption-b1}**B1 (Orthogonality).** Factors and idiosyncratic
+components are uncorrelated with each other at all leads and lags. This is
+what makes the split in @eq-static meaningful: it lets every covariance
+between two different series be carried by the factors, and it is used each
+time we decompose a variance or compute a factor-extraction weight. If a
+"series-specific" shock in fact moves the factor, the accounting between
+common and idiosyncratic variation breaks down.
 
-The factorization in @eq-static is not unique: for any invertible $r \times r$
-matrix $M$, the pair $(\Lambda M^{-1},\, M f_t)$ produces identical data. The
-factors are identified only up to [rotation]{.glossary-term
-data-term="rotation"}, sign, and scale. This is not a defect to be engineered
-away; it is a fact to be managed by [normalization]{.glossary-term
-data-term="normalization"}
-— e.g. $\operatorname{Var}(f_t) = I_r$ with $\Lambda'\Lambda$ diagonal, which
-is what principal components imposes, plus a sign convention (P1: the factor
-correlates positively with activity). Two honest consequences:
+[]{#assumption-b2}**B2 (Weak idiosyncratic dependence).** Idiosyncratic
+components may be correlated across series, but only weakly: no group of
+series shares enough leftover comovement to imitate a factor. The special
+case with fully uncorrelated idiosyncratics is the *exact* factor model; the
+realistic case, which tolerates limited cross-correlation, is the
+[approximate factor model]{.glossary-term data-term="approximate-factor-model"}
+of @bai2002determining. The assumption is used by every argument that
+averages noise away across series. It is genuinely restrictive: initial and
+continued unemployment claims share labor-market reporting noise that no
+factor should be forced to absorb, and @sec-witnesses quantifies what such
+shared noise costs.
 
-1. **Factors have no intrinsic units.** "The factor fell" means nothing until
-   you scale it against something interpretable — which is exactly why P1
-   regressed GDP growth on the factor before publishing a number.
-2. **Interpretation is a choice.** Calling the first factor "real activity"
-   is justified by its loadings and its behavior, not by the algebra.
+[]{#assumption-b3}**B3 (Pervasiveness).** Each factor loads on a
+non-vanishing fraction of the series: as the panel grows, $\Lambda'\Lambda/N$
+stays bounded away from zero. This is what makes a factor recoverable from
+averages: a "factor" visible in only three series of a hundred cannot be
+separated from their idiosyncratic noise. It is used in the consistency
+results of @sec-pca.
+:::
 
-### Principal Components as Estimator
+Together, [B1](#assumption-b1)–[B3](#assumption-b3) say what the words
+"common" and "idiosyncratic" mean, and they are diagnostic claims as much as
+conveniences: loadings and residual correlations estimated later will tell us
+when they are inadequate.
 
-Stack the standardized data in $X$ ($T \times N$).
-[Principal components]{.glossary-term data-term="principal-components"}
-estimates $(\hat\Lambda, \hat{f}_t)$ by least squares — minimize
-$\sum_{i,t}(x_{it} - \lambda_i' f_t)^2$ — whose solution is the top $r$
-eigenvectors of the sample covariance matrix: exactly the SVD computation in
-the P1 build. Two classical results make PCA more than a heuristic:
+### The Common Share
 
-- **Consistency in both dimensions.** As $N, T \to \infty$, the estimated
-  factor space converges to the true one *even under approximate-factor
-  cross-correlation* [@stock2002forecasting; @bai2002determining]. More
-  series genuinely help: each new series is another noisy vote on $f_t$, and
-  the idiosyncratic noise averages away. This "blessing of dimensionality" is
-  the theoretical license for the everything-plus-the-kitchen-sink datasets of
-  modern nowcasting.
-- **Choosing $r$.** The @bai2002determining information criteria penalize
-  factor count in a way calibrated to the double-asymptotic setting.
-  In practice, nowcasting models are parsimonious — one or two factors carry
-  U.S. aggregate activity, and the marginal factor tends to pick up sectoral
-  detail (a second factor often loads on housing or finance). The scree plot
-  is not proof, but with the criteria and loadings inspection it is usually
-  decisive.
+[B1](#assumption-b1) makes variances add. For a standardized series $i$ with
+$\operatorname{Var}(f_\tau)=I_k$,
 
-### What PCA Cannot Do
+$$
+\underbrace{1}_{\text{total}}
+=\underbrace{\lVert\lambda_i\rVert^2}_{\text{common}}
++\underbrace{\sigma^2_{e,i}}_{\text{idiosyncratic}} .
+$$ {#eq-common-share}
 
-PCA is static and complete-data. It has no notion of factor *dynamics* (no
-forecasting), no native treatment of *missing observations* (no ragged edge,
-no mixed frequency), and no *uncertainty bands*. All three absences point the
-same direction: put the factor model in state space and bring back Session 1's
-filter.
+The quantity $\kappa_i=\lVert\lambda_i\rVert^2$ is series $i$'s
+[common share]{.glossary-term data-term="common-share"}: the fraction of its
+variance explained by the common factors. It is the single most useful summary
+of an indicator's value to a factor model. A series can be individually
+fascinating (much discussed, promptly released, economically interpretable)
+and still be nearly useless here, because most of its movement is its own.
+
+@fig-common-share makes the number visible. Two series track the same factor;
+one has a common share of 0.9, the other 0.2. Knowing only the paths, a reader
+would call the first "informative" and the second "noisy," which is exactly
+what the decomposition formalizes.
+
+::: {#fig-common-share}
+::: {.content-visible when-format="html"}
+![](/sessions/02-dynamic-factor-models/figures/fig-common-share.svg){fig-alt="Two series plotted against the same common factor: the high common-share series hugs the factor path while the low common-share series wanders around it."}
+:::
+::: {.content-visible unless-format="html"}
+![](/sessions/02-dynamic-factor-models/figures/fig-common-share.pdf)
+:::
+[What the common share looks like]{.smallcaps}. Both series load on the same factor (gray). With a common share of 0.9, the upper series is nearly a clean reading. With 0.2, the lower series contains the factor, but most of its week-to-week movement is idiosyncratic.
+:::
+
+### What the Model Says About Data
+
+A latent-variable equation cannot be checked directly, so it is worth asking
+what @eq-static implies about observable quantities. Take the covariance
+matrix of the panel under [B1](#assumption-b1):
+
+$$
+\Sigma
+=\operatorname{Var}(x_\tau)
+=\Lambda\Lambda'+\Psi,
+\qquad
+\Psi=\operatorname{Var}(e_\tau).
+$$ {#eq-implied-cov}
+
+Read @eq-implied-cov as the model's entire observable content. Every
+covariance between two *different* series is carried by the low-rank piece
+$\Lambda\Lambda'$: for an exact factor model with one factor,
+$\operatorname{Cov}(x_{i\tau},x_{j\tau})=\lambda_i\lambda_j$ for $i\neq j$.
+The factor model is therefore a restriction on a covariance matrix: the claim
+that $N(N-1)/2$ distinct cross-series covariances can be reproduced by $Nk$
+loadings. That is a strong compression for large $N$, and it is testable:
+residual covariances that the factors cannot explain are evidence against
+[B2](#assumption-b2), in the same way that autocorrelated innovations were
+evidence against Session 1's assumptions.
+
+@tbl-dfm-notation collects the notation used in this session. As in
+Session 1, each symbol is introduced again where it does its work.
+
+| Symbol | Meaning |
+|---|---|
+| $x_\tau$ | $N\times1$ vector of standardized observed series for reference period $\tau$ |
+| $N,\ n$ | Number of series (cross-section) and number of time periods |
+| $f_\tau$ | $k\times1$ vector of common factors; $k$ is the number of factors |
+| $\Lambda,\ \lambda_i'$ | $N\times k$ loading matrix and its $i$th row |
+| $e_\tau,\ \Psi$ | Idiosyncratic components and their covariance matrix |
+| $\kappa_i$ | Common share of series $i$; $\kappa_i=\lVert\lambda_i\rVert^2$ for standardized data |
+| $A_1,\ldots,A_p,\ u_\tau,\ \Sigma_u$ | Factor VAR coefficients, factor shocks, and their covariance |
+| $\rho_i,\ \varepsilon_{i\tau},\ \sigma^2_i$ | Idiosyncratic AR(1) coefficient, shock, and shock variance |
+| $w$ | Cross-sectional weights applied to the panel to extract a factor |
+| $\hat\mu_1\geq\hat\mu_2\geq\cdots$ | Eigenvalues of the sample covariance matrix of the panel |
+| $T,R,Z,Q,H,\ \alpha_\tau$ | The state-space system and state vector, exactly as defined in Session 1 |
+| $r$ | Release date defining a data vintage, exactly as in Session 1 |
+
+: Notation for Session 2. The state-space symbols and the vintage superscript keep their Session 1 meanings; the number of factors is written $k$ throughout to avoid colliding with the release date $r$. {#tbl-dfm-notation}
+
+The model now defines what a factor is. It does not yet say *which* factor:
+the same data admit many loading–factor pairs, and the next section separates
+what is identified from what is chosen.
+
+## Rotation: What the Data Cannot Decide {#sec-rotation}
+
+### Scale and Sign First
+
+Start with one factor, because the whole problem is already visible there.
+If $(\lambda_i, f_\tau)$ reproduces the data, so does
+$(c\lambda_i,\ f_\tau/c)$ for any $c\neq0$: double every loading and halve the
+factor, and every product $\lambda_i f_\tau$ is unchanged, and with it every
+fitted value and every covariance. Taking $c=-1$ flips the factor's sign and
+every loading's sign at once. Nothing observable distinguishes these
+representations. The factor's scale and sign are not properties of the data;
+they are conventions the modeler must supply.
+
+@fig-rotation displays three of these representations. The fitted series is
+identical in all three panels. The "factor" is not.
+
+::: {#fig-rotation}
+::: {.content-visible when-format="html"}
+![](/sessions/02-dynamic-factor-models/figures/fig-rotation.svg){fig-alt="Three panels with identical fitted data but factor paths that differ by scale and sign, showing that the factorization is not unique."}
+:::
+::: {.content-visible unless-format="html"}
+![](/sessions/02-dynamic-factor-models/figures/fig-rotation.pdf)
+:::
+[Identical fit, different factors]{.smallcaps}. The pairs $(\Lambda,f)$, $(2\Lambda,f/2)$, and $(-\Lambda,-f)$ generate exactly the same observed panel. The data cannot choose among them; a normalization must.
+:::
+
+### The General Statement
+
+With $k$ factors the ambiguity is larger. For any invertible $k\times k$
+matrix $M$,
+
+$$
+\Lambda f_\tau=(\Lambda M^{-1})(M f_\tau),
+$$
+
+so the pair $(\Lambda M^{-1},\,Mf_\tau)$ fits identically. The factors are
+identified only up to an invertible transformation: in the factor-analysis
+tradition, a [rotation]{.glossary-term data-term="rotation"}, though $M$ need
+not be a rotation in the geometric sense. What *is* identified is the factor
+space: the set of linear combinations of the series that the factors span,
+and therefore the common component $\Lambda f_\tau$ of each series.
+
+This is not a defect to engineer away. It is a fact to manage with a
+[normalization]{.glossary-term data-term="normalization"}: a set of
+restrictions that selects one representative from each equivalence class. The
+standard choice, the one principal components imposes automatically, is
+$\operatorname{Var}(f_\tau)=I_k$ with $\Lambda'\Lambda$ diagonal, plus a sign
+convention for each factor. The Practicum 1 build's sign rule, "the factor
+correlates positively with activity," is exactly such a convention.
+
+Two consequences deserve to be stated plainly, because both change how
+results are reported:
+
+1. **Factors have no intrinsic units.** "The factor fell by 0.3" means
+   nothing until the factor is scaled against something interpretable. This
+   is why the P1 build regressed GDP growth on its factor before publishing a
+   number, and why @sec-tracker treats that scaling step as part of the
+   model.
+2. **Interpretation is earned, not derived.** Calling the first factor "real
+   activity" is justified by inspecting its loadings and its behavior over
+   known episodes, not by the algebra, which would be equally satisfied by
+   the factor's negative.
+
+With a normalization fixed, the model is finally specific enough to use. The
+natural first question is the Session 1 question: given the model's
+parameters, how should the data revise our estimate of the latent factor?
+
+## The Factor as a Weighted Testimony {#sec-witnesses}
+
+### Two Witnesses, One Update
+
+Take the smallest interesting case: one factor, two standardized series, and
+loadings treated as known. Let
+
+$$
+f\sim\mathcal N(0,1),
+\qquad
+x_i=\lambda_i f+e_i,
+\quad
+\lambda_1=\lambda_2=0.8,
+\quad
+\sigma^2_{e,1}=\sigma^2_{e,2}=0.36,
+$$
+
+with independent idiosyncratic noise, so each series has common share
+$\kappa=0.64$ by @eq-common-share. Suppose the two series are observed at
+$x_1=-1.5$ and $x_2=-0.5$: one witness reports conditions well below normal,
+the other only mildly below.
+
+This is a job for Session 1's Gaussian conditioning lemma, with $f$ in the
+role of the unobserved block. The joint distribution implied by the model is
+
+$$
+\begin{pmatrix}f\\x_1\\x_2\end{pmatrix}
+\sim\mathcal N\!\left(
+\begin{pmatrix}0\\0\\0\end{pmatrix},
+\begin{pmatrix}
+1&0.8&0.8\\
+0.8&1&0.64\\
+0.8&0.64&1
+\end{pmatrix}
+\right).
+$$
+
+The blocks come straight from @eq-implied-cov: each series has unit variance,
+their covariance is $\lambda_1\lambda_2=0.64$, and each covaries with the
+factor by its loading. Applying the lemma, the weight vector is
+$w'=\Sigma_{fx}\Sigma_{xx}^{-1}$, and the arithmetic gives
+
+$$
+w_1=w_2=\tfrac{20}{41}\approx0.488,
+\qquad
+\mathbb E[f\mid x_1,x_2]
+=\tfrac{20}{41}(-1.5)+\tfrac{20}{41}(-0.5)
+=-\tfrac{40}{41}\approx-0.976,
+$$ {#eq-witness-update}
+
+with conditional variance
+
+$$
+\operatorname{Var}(f\mid x_1,x_2)
+=1-w'\Sigma_{xf}
+=\tfrac{9}{41}\approx0.220 .
+$$
+
+Compare the one-witness case. Observing only $x_1=-1.5$ gives gain
+$\lambda_1/(\lambda_1^2+\sigma^2_{e,1})=0.8$, hence
+$\mathbb E[f\mid x_1]=-1.2$ and conditional variance $0.36$. The second
+witness did two things. It pulled the estimate up, from $-1.2$ to $-0.976$,
+because its milder reading is evidence that part of the first series' plunge
+was idiosyncratic. And it cut the conditional variance from $0.36$ to
+$0.220$: two noisy witnesses, properly weighted, are more precise than one.
+
+### The Precision View
+
+The same update can be computed a second way, and the second way is the one
+that scales. With independent idiosyncratic noise the posterior
+[precision]{.footnote-term data-index="precision"}^[Precision is the
+reciprocal of a variance. Precisions of independent sources of information
+add, which is why it is the natural bookkeeping unit when evidence
+accumulates.] adds one term per witness:
+
+$$
+\operatorname{Var}(f\mid x_1,\ldots,x_N)^{-1}
+=1+\sum_{i=1}^{N}\frac{\lambda_i^2}{\sigma^2_{e,i}},
+\qquad
+\mathbb E[f\mid x]
+=\operatorname{Var}(f\mid x)\sum_{i=1}^{N}
+\frac{\lambda_i}{\sigma^2_{e,i}}\,x_i .
+$$ {#eq-witness-precision}
+
+Read @eq-witness-precision as a courtroom rule. Each witness contributes
+information $\lambda_i^2/\sigma^2_{e,i}$: testimony counts for more when the
+witness is more exposed to the truth (large loading) and less erratic (small
+idiosyncratic variance). Each observed value enters the estimate weighted by
+$\lambda_i/\sigma^2_{e,i}$, so a series with a negative loading correctly
+enters with a negative weight, and a series with a near-zero loading is
+correctly ignored no matter how dramatic its movements. For the numbers
+above, the posterior precision is $1+2(0.64/0.36)=41/9$, reproducing
+$\operatorname{Var}=9/41$ exactly.
+
+Extraction, in other words, is a cross-sectional regression: at each date,
+the panel is regressed on the loadings, with each series weighted by its
+precision. The time dimension plays no role yet; one cross-section is one
+sample.
+
+### More Witnesses, and the Blessing of Dimensionality
+
+Now let the panel grow. With $N$ identical independent witnesses,
+@eq-witness-precision gives
+
+$$
+\operatorname{Var}(f\mid x_1,\ldots,x_N)
+=\frac{1}{1+N\lambda^2/\sigma^2_e}
+\;\longrightarrow\;0
+\quad\text{as }N\to\infty .
+$$
+
+Every additional series is another vote, its idiosyncratic error independent
+of the others, and the noise averages away. In a wide enough panel the factor
+stops being latent in any practical sense: the cross-section alone pins it
+down. This is the
+[blessing of dimensionality]{.glossary-term data-term="blessing-of-dimensionality"}:
+the reversal by which the panel's width, the very thing that broke
+regression in @sec-panel, becomes the source of statistical power. It is also
+the intuition behind the consistency results for principal components in
+@sec-pca, which make the argument without assuming the loadings are known.
+
+The blessing has a condition attached, and it is [B2](#assumption-b2). Suppose
+the witnesses are not independent: each pair of idiosyncratic components
+shares correlation
+[$\rho_e$]{.footnote-term data-index="equicorrelation"}^[Equicorrelation
+assigns the same correlation to every pair. It is the cleanest way to model a
+sector-wide disturbance such as reporting noise or a sectoral shock that
+touches every series in the group equally.]. Averaging then removes only the
+independent part of the noise. The average of $N$ such witnesses has
+idiosyncratic variance
+$\sigma^2_e\left[(1-\rho_e)/N+\rho_e\right]\to\sigma^2_e\rho_e$, so the
+posterior variance no longer goes to zero:
+
+$$
+\operatorname{Var}(f\mid x_1,\ldots,x_N)
+\;\longrightarrow\;
+\frac{1}{1+\lambda^2/(\sigma^2_e\rho_e)}
+\quad\text{as }N\to\infty .
+$$ {#eq-witness-floor}
+
+The limit is worth restating without symbols: **an unlimited supply of
+witnesses from one sector is worth exactly $1/\rho_e$ independent
+witnesses.** With $\rho_e=0.25$, an infinite panel of correlated series
+carries the same information as four clean ones; for the anchor values
+$\lambda=0.8$, $\sigma^2_e=0.36$, both give posterior variance $9/73$. This is
+the formal content of a lesson the P1 journal learned empirically: a panel of
+ten series from three sectors is not a ten-witness panel, and adding a
+fifteenth series from an already-crowded sector adds almost nothing.
+@boivin2006more document the practical force of this point: larger panels
+assembled without regard to idiosyncratic correlation can *worsen* factor
+estimates.
+
+@fig-witnesses traces both curves.
+
+::: {#fig-witnesses}
+::: {.content-visible when-format="html"}
+![](/sessions/02-dynamic-factor-models/figures/fig-witnesses.svg){fig-alt="Posterior standard deviation of the factor falling toward zero as independent series are added, while the curve for correlated series flattens at a strictly positive floor."}
+:::
+::: {.content-visible unless-format="html"}
+![](/sessions/02-dynamic-factor-models/figures/fig-witnesses.pdf)
+:::
+[Why breadth beats depth]{.smallcaps}. Posterior standard deviation of the factor as series are added, for the anchor values $\lambda=0.8$, $\sigma^2_e=0.36$. Independent witnesses drive uncertainty toward zero. Witnesses whose idiosyncratic noise is equicorrelated at $\rho_e=0.25$ hit a floor equal to four independent witnesses, no matter how many are added.
+:::
+
+Everything in this section conditioned on known loadings. In practice
+$\Lambda$ must be estimated from the same panel, and the natural estimator
+turns out to implement precisely this averaging logic.
+
+## Principal Components {#sec-pca}
+
+### The Least-Squares Problem
+
+Stack the standardized panel as an $n\times N$ matrix $X$, one row per
+period, one column per series. If both the loadings and the factor path are
+unknown, the least-squares approach chooses them to fit the panel as closely
+as possible:
+
+$$
+\min_{\{\lambda_i\},\{f_\tau\}}
+\;\sum_{i=1}^{N}\sum_{\tau=1}^{n}
+\left(x_{i\tau}-\lambda_i' f_\tau\right)^2 ,
+$$ {#eq-pca-problem}
+
+subject to the normalization of @sec-rotation, without which the problem has
+no unique solution. This is
+[principal components]{.glossary-term data-term="principal-components"}
+in its regression form. For one factor the solution has a clean
+characterization: the optimal weights $w$ form the first
+[eigenvector]{.footnote-term data-index="eigenvector"}^[An eigenvector of a
+matrix is a direction the matrix stretches without turning; the corresponding
+eigenvalue is the stretch factor. For a covariance matrix, the first
+eigenvector is the direction of maximum variance, and its eigenvalue is the
+variance in that direction.] of the sample covariance matrix of the panel,
+and the estimated factor is the weighted cross-sectional average
+
+$$
+\hat f_\tau=w'x_\tau .
+$$ {#eq-pca-eigen}
+
+The derivation is one concentration step: for a fixed factor path, the best
+loading for each series is an ordinary regression coefficient; substituting
+it back turns @eq-pca-problem into the problem of choosing the single
+direction in series-space that captures the most panel variance, which is
+what the first eigenvector is. In computation the whole object comes at once
+from the [singular value decomposition]{.footnote-term
+data-index="singular value decomposition"}^[The singular value decomposition
+factors any matrix as $X=USV'$ with orthonormal $U$ and $V$ and nonnegative
+diagonal $S$. The columns of $V$ are the eigenvectors of $X'X$, so the first
+column supplies the principal-component weights, and the squared singular
+values are proportional to the eigenvalues $\hat\mu_j$.] of $X$: the first
+right singular vector is $w$, and the share of panel variance the factor
+explains is $\hat\mu_1/\sum_j\hat\mu_j$. Further factors, if wanted, are the
+subsequent eigenvectors, orthogonal by construction: the normalization
+$\Lambda'\Lambda$ diagonal made real.
+
+Notice what @eq-pca-eigen is. It is a weighted average of witnesses, with
+the structure of @eq-witness-precision, and with weights estimated from the panel's
+own covariances rather than supplied by hand. A series that comoves strongly
+with the rest of the panel earns a large weight; a series that moves alone
+earns a weight near zero. The estimator discovers the courtroom rule.
+
+### The P1 Build as a Worked Instance
+
+The Practicum 1 instructor build runs exactly this computation on four public
+weekly series (each transformed and standardized; the transformation is the
+subject of @sec-tracker). Its estimated weights, computed on the pre-2020
+calibration sample, are worth reading like regression coefficients:
+
+| Series | Weight | Reading |
+|---|---:|---|
+| Initial claims (sign-flipped) | 0.69 | High common share; carries the factor |
+| Continued claims (sign-flipped) | 0.69 | High common share; carries the factor |
+| Consumer loans | 0.20 | Weakly cyclical in year-over-year terms |
+| Bank credit | −0.08 | Nearly acyclical; correctly ignored |
+
+: Principal-component weights from the P1 instructor build, estimated on the pre-2020 sample. The first component explains 48 percent of the calibration panel's variance. {#tbl-p1-weights}
+
+The near-zero weight on bank credit is not a failure. Banks' balance sheets
+*expand* in panics as firms draw committed credit lines, so the series is
+nearly acyclical in year-over-year terms, and the estimator, seeing no
+comovement with the rest of the panel, correctly declines to use it. A
+"wrong" loading is information about the data; listen to it before deleting
+the series. The concentration of weight in the two claims series is also
+informative, and less comfortable: it says the four-series factor is mostly a
+labor-market factor. That observation returns with force in @sec-tracker.
+
+### Why Averaging Works Without Knowing the Loadings
+
+Two classical results turn principal components from a heuristic into an
+estimator with guarantees. First, **consistency in both dimensions**: as $N$
+and $n$ grow, the estimated factor space converges to the true one, and the
+convergence survives the weak idiosyncratic correlation of
+[B2](#assumption-b2) [@stock2002forecasting; @bai2002determining]. The
+mechanism is the blessing of dimensionality from @sec-witnesses: each series
+is another noisy vote, and pervasiveness ([B3](#assumption-b3)) guarantees
+the votes keep coming. Second, **a rule for choosing $k$**: the
+[information criteria]{.footnote-term data-index="information criterion"}^[An
+information criterion scores a model by its fit minus a penalty for its size.
+The @bai2002determining criteria calibrate that penalty to the double limit
+$N,n\to\infty$, which ordinary AIC- or BIC-style penalties do not handle.] of
+@bai2002determining penalize additional factors at a rate calibrated to the
+panel's two dimensions, so minimizing them estimates the number of factors
+consistently.
+
+Practice adds two amendments. The criteria are the referee, but parsimony is
+the prior: in U.S. aggregate data, one or two factors carry the business
+cycle, and a marginal factor tends to pick up sectoral detail: a second
+factor often loads on housing or finance. And no criterion substitutes for
+inspecting the [scree plot]{.footnote-term data-index="scree plot"}^[A scree
+plot displays the ordered eigenvalues $\hat\mu_1\geq\hat\mu_2\geq\cdots$. A
+sharp drop after the $k$th eigenvalue suggests $k$ factors; the plot is
+suggestive rather than decisive, which is why the formal criteria exist.] and
+the loadings: a factor whose loadings have no economic pattern is usually a
+symptom of [B2](#assumption-b2) failing, not a discovery.
+
+### What Principal Components Cannot Do
+
+Principal components is static and complete-data, and both words are load
+bearing. It has no notion of factor *dynamics*: yesterday's factor does not
+inform today's estimate, there are no forecasts, and persistence in the data
+is wasted. It has no native treatment of *missing observations*: the SVD
+needs a [balanced panel]{.footnote-term data-index="balanced panel"}^[A
+balanced panel has an observation for every series in every period. Real-time
+panels are unbalanced by construction because of the ragged edge.], so the
+ragged edge, the defining feature of real-time data, forces either deleting
+incomplete rows or imputing them. And it produces no *uncertainty bands*: the
+factor estimate arrives without a conditional variance, so there is nothing
+to widen when data are thin and nothing from which to compute news weights.
+
+All three absences point in the same direction. Dynamics, missing data, and
+uncertainty are exactly what Session 1's state-space machinery provides. The
+factor model must be put in state space.
 
 ## The Dynamic Factor Model {#sec-dfm}
 
-### The Model
+### Dynamics for the Factors, and for the Noise
 
 A [dynamic factor model]{.glossary-term data-term="dynamic-factor-model"}
-gives the factors dynamics and, where needed, the idiosyncratics too:
+keeps the measurement idea of @eq-static and adds time-series structure to
+both unobserved pieces:
 
 $$
 \begin{aligned}
-x_t &= \Lambda f_t + e_t, \\
-f_t &= A_1 f_{t-1} + \cdots + A_p f_{t-p} + u_t,
-\qquad u_t \sim \mathcal{N}(0, \Sigma_u),\\
-e_{it} &= \rho_i\, e_{i,t-1} + \varepsilon_{it},
-\qquad \varepsilon_{it} \sim \mathcal{N}(0, \sigma^2_i)\ \text{independent across } i.
+x_\tau &= \Lambda f_\tau + e_\tau,\\
+f_\tau &= A_1 f_{\tau-1}+\cdots+A_p f_{\tau-p}+u_\tau,
+&u_\tau&\sim\mathcal N(0,\Sigma_u),\\
+e_{i\tau} &= \rho_i\,e_{i,\tau-1}+\varepsilon_{i\tau},
+&\varepsilon_{i\tau}&\sim\mathcal N(0,\sigma^2_i),
 \end{aligned}
 $$ {#eq-dfm}
 
-The factor VAR captures the business cycle's persistence — this quarter's
-activity predicts next quarter's — and the idiosyncratic AR terms absorb the
-serial correlation each series carries on its own. Setting $p=1$, $r=1$,
-$\rho_i \ne 0$ is already a serious nowcasting model.
+with the $\varepsilon_{i\tau}$ independent across series. The factor
+equation is a [vector autoregression]{.footnote-term
+data-index="vector autoregression"}^[A vector autoregression (VAR) predicts a
+vector of variables from $p$ of its own lags. It is the multivariate analogue
+of the AR($p$) process put in companion form in Session 1.] capturing the
+business cycle's persistence: this month's activity predicts next month's.
+The idiosyncratic equations give each series' private component its own
+persistence: a strike or a definitional break does not vanish in one week.
+Setting $k=1$, $p=1$, and $\rho_i\neq0$ already produces a serious
+nowcasting model.
 
-### State Space Form
+Why must the idiosyncratic dynamics be modeled at all? Because Session 1's
+assumptions demand it. If $e_{i\tau}$ is serially correlated and left in the
+measurement error, assumption A2 (serially independent measurement noise)
+fails, and the filter's innovations remain forecastable. Session 1's
+discussion of that assumption already named the repair: persistence in the
+errors "should be modeled as additional states." The dynamic factor model
+takes its own advice.
 
-Everything from Session 1 applies once we write @eq-dfm in state space. For
-the one-factor, AR(1)-idiosyncratic case, stack the factor *and* the
-idiosyncratic states:
+### The State-Space Form
+
+Stack the factor and every idiosyncratic component into the state. For the
+one-factor, first-order case,
 
 $$
-\alpha_t = \begin{pmatrix} f_t \\ e_{1t} \\ \vdots \\ e_{Nt} \end{pmatrix},
+\alpha_\tau=
+\begin{pmatrix}
+f_\tau\\ e_{1\tau}\\ \vdots\\ e_{N\tau}
+\end{pmatrix},
 \qquad
-T = \begin{pmatrix} a & & \\ & \rho_1 & \\ & & \ddots \end{pmatrix},
+T=\begin{pmatrix}
+a&&&\\ &\rho_1&&\\ &&\ddots&\\ &&&\rho_N
+\end{pmatrix},
 \qquad
-Z = \big(\, \Lambda \;\; I_N \,\big),
+Z=\begin{pmatrix}\Lambda & I_N\end{pmatrix},
 \qquad
-H = 0 .
-$$
+H=0,
+$$ {#eq-dfm-ss}
 
-The measurement equation is *exact* ($H=0$): the "noise" has been promoted
-into the state, where the filter can model its persistence. The Kalman filter
-now delivers, in one forward pass: the factor estimate $\mathbb{E}[f_t \mid
-Y_t]$ with bands, forecasts through the factor VAR, likelihood evaluation —
-and, because missing observations just delete measurement rows
-(Session 1, §2.4), the ragged edge is handled *natively*. Add the
-Mariano–Murasawa tent-weight row for quarterly GDP and the same object is a
-mixed-frequency nowcasting model: this is, in structure, exactly the model of
-@giannone2008nowcasting.
+with $R=I_{N+1}$ and $Q=\operatorname{diag}(\sigma^2_u,
+\sigma^2_1,\ldots,\sigma^2_N)$. Check the dimensions before reading further:
+the state has $N+1$ elements, $T$ is $(N+1)\times(N+1)$ and diagonal, and $Z$
+is $N\times(N+1)$: each measurement row picks up the factor through its
+loading and its own idiosyncratic state through the identity block. A factor
+VAR($p$) replaces the single $a$ with a $kp\times kp$ companion block, exactly
+as in Session 1's AR($p$) construction.
 
-Dimension check, because it bites in practice: with $N$ series the state has
-$N + rp$ elements and the filter's cost is cubic in state dimension. For
-large $N$, production systems exploit the structure (diagonal blocks,
-univariate filtering from Session 1 §3.6) or keep only slow-moving series'
-idiosyncratics in the state.
+The striking entry is $H=0$: the measurement equation is *exact*. Nothing has
+been swept under the rug: the measurement noise has been promoted into the
+state, where the filter can model its persistence instead of assuming it
+away. The innovations remain perfectly well defined, because uncertainty
+about the state still flows into every predicted observation through $Z$.
 
-### Estimation, Three Ways
+Once @eq-dfm is written as @eq-dfm-ss, everything Session 1 built applies
+without modification, and it is worth an explicit inventory. One forward pass
+of the Kalman filter now delivers:
 
-**(1) Pure principal components.** Fast, transparent, no missing data
-allowed, no dynamics used. The right tool for a first look and for balanced
-historical panels. This is the P1 build.
+- the factor estimate $\mathbb E[f_\tau\mid Y_\tau]$ *with a conditional
+  variance*, the uncertainty band principal components could not produce;
+- forecasts of the factor, and hence of every series, through the factor VAR;
+- the likelihood, evaluated from the innovations exactly as in Session 1;
+- native ragged-edge handling: missing observations delete measurement rows
+  through the selection matrix $W_\tau^{(r)}$, with no imputation and no
+  deleted history; and
+- mixed frequency: append monthly latent GDP growth driven by the factor,
+  give quarterly GDP the five-weight aggregation row that Session 1 derived,
+  and the same filter produces a quarterly GDP nowcast from a monthly panel.
+  That combination of factor structure, the aggregation row, and
+  ragged-edge filtering is, in structure, the nowcasting model
+  of @giannone2008nowcasting.
 
-[(2) Two-step]{.glossary-term data-term="two-step-estimator"
-data-index="two-step estimator"}
-[@doz2011twostep]: estimate $\Lambda$ and the factor VAR by
-PCA-plus-OLS on the balanced part of the panel, then *fix those parameters*
-and run the Kalman filter/smoother over the full ragged panel. One re-filter,
-no iteration. Remarkably close to fully efficient in realistic designs, and
-the workhorse for daily production because it is fast and stable.
+@fig-dfm-graph draws the dependence structure. Compare it with Session 1's
+state-space graph: the new feature is that what was a single measurement-error
+arrow is now a persistent chain of its own inside the state.
 
-[(3) Maximum likelihood via EM]{.glossary-term data-term="em-estimator"
-data-index="EM estimator"}
-[@doz2012quasi; @banbura2014maximum]:
-iterate (E) Kalman smoother for the states given parameters, (M) regressions
-on smoothed moments for the parameters given states, until the likelihood
-converges. Handles *arbitrary* missingness patterns in estimation itself, not
-just in filtering, and yields the full information-matrix machinery. This is
-the standard behind serious central-bank nowcasting systems. Its cost is
-implementation care: EM's convergence is monotone but can be slow, and the
-likelihood surface has the rotation ridge — normalize before you interpret.
+::: {#fig-dfm-graph}
+::: {.content-visible when-format="html"}
+![](/sessions/02-dynamic-factor-models/figures/fig-dfm-graph.svg){fig-alt="Directed graph of the dynamic factor model: a persistent factor chain at top, persistent idiosyncratic chains below, and observations formed from both with no separate measurement noise."}
+:::
+::: {.content-visible unless-format="html"}
+![](/sessions/02-dynamic-factor-models/figures/fig-dfm-graph.pdf)
+:::
+[The dynamic factor model as a state-space system]{.smallcaps}. The common factor (top chain) and each idiosyncratic component (lower chains) evolve as persistent states. Each observed series combines the factor, through its loading, with its own idiosyncratic state. The measurement equation is exact: $H=0$ because all noise now lives in the state.
+:::
 
-The practical sequence in this course mirrors the list: P1 used (1); this
-session's exercises implement (2) on the same panel; the capstone uses (2) or
-(3) as ambition allows.
+One practical warning belongs next to the elegance. The state has $N+kp$
+elements and the filter's cost grows with the cube of the state dimension, so
+carrying every idiosyncratic component of a 130-series panel through
+@eq-dfm-ss is expensive. Production systems exploit the structure (the
+diagonal blocks in $T$, or sequential univariate processing of the
+measurement rows) or keep only the persistent idiosyncratics in the state
+and leave approximately white ones in $H$. The modeling logic is unchanged;
+only the linear algebra is arranged more carefully.
 
-### The News Decomposition, Now Operational
+The system matrices $T$, $Z$, $Q$ now contain unknown loadings, VAR
+coefficients, and variances. Session 1 assumed such parameters known; a
+factor model for a real panel cannot.
 
-Session 1 stated the news decomposition abstractly. In the DFM it becomes a
-daily production report. Between vintage $\Omega_{old}$ and $\Omega_{new}$,
-each newly released series $i$ contributes
+## Estimating the Model on a Ragged Panel {#sec-dfm-estimation}
 
-$$
-\underbrace{\mathbb{E}[y^{\ast} \mid \Omega_{new}] -
-\mathbb{E}[y^{\ast} \mid \Omega_{old}]}_{\text{nowcast revision}}
-\;=\; \sum_{i \in \text{releases}} w_i \,
-\underbrace{\big(x_{it} - \mathbb{E}[x_{it} \mid \Omega_{old}]\big)}_{\text{news in release } i},
-$$
+Three estimation strategies are standard. They differ in how much of the
+model they use, and the practical craft is knowing which is sufficient for
+the task at hand.
 
-with weights $w_i$ built from the Kalman gain — large for series with high
-common shares, small publication lags, and precise measurement. This is the
-sentence "retail sales surprised by +0.4pp and moved the nowcast +0.07pp,"
-derived. Notice the two distinct objects: the *surprise* (data minus model
-expectation) and the *weight* (how much that series' surprise matters).
-Commentary that quotes the release against consensus is talking about a
-different surprise than the model's; a good nowcast writeup is explicit about
-which expectation was beaten.
+**Principal components alone.** Estimate $\hat\Lambda$ and $\hat f_\tau$ by
+the SVD of @sec-pca and stop. Fast, transparent, and reproducible in a dozen
+lines, but static, balanced-panel only, and silent about uncertainty. It is
+the right tool for a first look, for historical analysis on complete data,
+and for a tracker whose weekly panel is nearly balanced. This is the
+Practicum 1 build.
 
-## Anatomy of a Weekly Tracker {#sec-wei}
+**Two-step.** The
+[two-step estimator]{.glossary-term data-term="two-step-estimator"
+data-index="two-step estimator"} of @doz2011twostep runs principal components
+on the balanced part of the panel to obtain $\hat\Lambda$ and the factor
+path, fits the factor VAR and idiosyncratic autoregressions to those
+estimates by least squares, then *fixes all parameters* and runs the Kalman
+filter and smoother of Session 1 over the full ragged panel. One pass, no
+iteration. The first step supplies the parameters; the second supplies
+everything principal components lacked: bands, forecasts, ragged-edge
+estimates, news weights. In realistic designs the efficiency loss from not
+iterating is small, which is why the two-step is the workhorse of daily
+production systems: fast, stable, and easy to audit.
+
+**Maximum likelihood by EM.** The
+[EM estimator]{.glossary-term data-term="em-estimator"
+data-index="EM estimator"} treats the factor path as missing data and
+iterates two steps until the likelihood converges: an E-step that runs the
+Kalman smoother to compute expected states and their second moments given the
+current parameters, and an M-step that re-estimates every parameter by
+regressions on those smoothed moments [@doz2012quasi; @banbura2014maximum].
+Each iteration weakly increases the likelihood. The estimator handles
+*arbitrary* missingness (mixed frequencies, ragged edges, series that begin
+late or end early) inside estimation itself, not only in filtering, and it
+delivers the full likelihood machinery of Session 1. The price is
+implementation care: convergence is monotone but can be slow, and the
+likelihood surface contains the rotation ridge of @sec-rotation, so the
+normalization must be imposed before any parameter is interpreted. Because
+the model is estimated by Gaussian methods without the belief that every
+series is exactly Gaussian, the approach is described as
+[quasi-maximum likelihood]{.footnote-term
+data-index="quasi-maximum likelihood"}^[A quasi-maximum likelihood estimator
+maximizes a likelihood written under convenient distributional assumptions
+that need not hold exactly. Under conditions given by @doz2012quasi, the
+factor estimates remain consistent even when the Gaussian assumption is only
+an approximation.]. This is the standard behind serious central-bank
+nowcasting systems.
+
+| Strategy | Uses dynamics | Handles ragged edge | Uncertainty bands | Cost | Right tool when |
+|---|---|---|---|---|---|
+| Principal components | no | no | no | seconds | balanced panel, first look, simple tracker |
+| Two-step | yes | in filtering | yes | one filter pass | daily production; parameters revised rarely |
+| EM (quasi-ML) | yes | in estimation | yes | many smoother passes | arbitrary missingness; full-system estimation |
+
+: Three estimators for the dynamic factor model. Each row uses strictly more of the model than the row above and costs correspondingly more. {#tbl-estimators}
+
+The course follows the table downward. Practicum 1 used principal
+components; this session's exercises implement the two-step on a ragged
+panel; the capstone uses the two-step or EM as ambition allows.
+
+## News, Now Operational {#sec-dfm-news}
+
+Session 1 derived the news decomposition in general form: a nowcast revision
+equals $\sum_i w_iv_i$, surprise times weight, release by release. In the
+dynamic factor model that formula stops being abstract and becomes a daily
+production report, because the model finally says where the weights come
+from. The weight on release $i$ is built from the Kalman gain of the
+estimated system, and the structure of @eq-dfm makes its determinants
+legible: a release earns a large weight when its common share is high (its
+surprise says a lot about the factor), when it arrives early relative to
+other information about the same period (there is still factor uncertainty
+left to resolve), and when its idiosyncratic variance is small (the surprise
+is unlikely to be private noise).
+
+That reading turns the decomposition into a design tool as well as a
+reporting tool. If the weekly claims release dominates every news report, that
+is not an accident of the week; it is the model reporting that claims
+combine high common share with first-in-the-week timing. And the caution from
+Session 1 carries over with more force: the model's expectation is not the
+survey consensus. A release can beat the consensus and still fall short of
+the model's forecast, in which case a correct news report says the release
+*lowered* the nowcast. A production commentary must say which expectation
+defines its surprises.
+
+With estimation and news in place, the machinery is complete. What remains is
+the published object this session has been circling: the weekly tracker.
+
+## Anatomy of a Weekly Tracker {#sec-tracker}
 
 @lewis2022weekly is the cleanest published specimen of a
-[weekly economic tracker]{.glossary-term data-term="weekly-economic-tracker"}
-and of the whole pipeline, which is why this course replicates it. Its design choices, and why they
-matter:
+[weekly economic tracker]{.glossary-term data-term="weekly-economic-tracker"}:
+the Weekly Economic Index (WEI), updated every Thursday and now published by
+the Federal Reserve Bank of Dallas. It is the course's replication target
+because every design choice in it is visible, small enough to rebuild, and
+instructive when it fails. Four choices define it.
 
-**Ten weekly series** spanning labor (initial and continued claims, staffing
-index), consumption (Redbook same-store retail sales, consumer confidence),
-production and shipping (raw steel, fuel sales, electricity output, rail
-carloads), and taxes (federal withholding). Breadth across *sectors* is the
-point — the P1 journal's lesson that a claims-only factor makes every claims
-anomaly a tracker anomaly, formalized.
+### Choice 1: Ten Series, Five Sectors
 
-**52-week differences.** Weekly data has ferocious and irregular seasonality
-(holidays float, weeks shift). Differencing against the same week one year
-back removes it without estimating a seasonal model — at the price of making
-the index a *trailing-year* growth rate, smoother and slower than the
-underlying weekly pulse. Session 3 takes up the alternative: actually modeling
-high-frequency seasonality.
+| Sector | Series |
+|---|---|
+| Labor | Initial claims; continued claims; staffing index |
+| Consumption | Redbook same-store retail sales; consumer confidence |
+| Production | Raw steel production; electricity output |
+| Shipping and energy | Rail carloads; fuel sales |
+| Taxes | Federal tax withholding |
 
-**One factor, principal components, GDP scaling.** The published index is
-scaled so a WEI of 2 reads as "GDP growth of about 2% over the trailing
-year" — the same regression scaling as P1. Refinements in the published
-version (and good exercises): revisions handling as new weeks arrive, and a
-COVID-era adjustment after the 2020 outliers distorted the historical scaling
-— their production version of the standardization trap you have already met.
+: The ten weekly inputs of the Weekly Economic Index, grouped by sector [@lewis2022weekly]. {#tbl-wei-series}
 
-**What it is not.** The WEI is a *coincident* index in trailing-year units,
-not a quarterly-GDP nowcast with a news decomposition; the full DFM of
-@sec-dfm is the richer object. The pair — transparent PCA tracker,
-full-machinery DFM — bracket the design space, and knowing when the simple
-end suffices is part of the craft.
+Breadth across sectors is the design principle, and @sec-witnesses says why:
+series within a sector share idiosyncratic noise, so a second sector buys
+more precision than a fifth series from the first. The P1 build is the
+controlled demonstration. Its four series span only labor and credit, and its
+factor is, by @tbl-p1-weights, essentially a claims factor. On the common
+sample it still tracks the WEI at correlation 0.90; the blessing of
+dimensionality is generous. But its single largest divergence, 11.4
+percentage points below the WEI in the week of March 28, 2020, is exactly the
+week when a claims catastrophe was deeper than the economy-wide catastrophe.
+The official index's retail, fuel, and electricity series pulled its reading
+up; the four-series panel had no other sector to consult. Breadth is variance
+insurance, and the premium comes due in the weeks that matter most.
 
-Cousins worth knowing by name: the Chicago Fed's CFNAI (85 monthly series,
-PCA — the direct descendant of @stock1989new); the ADS index of
-@aruoba2009real (mixed daily/weekly/quarterly frequency, exact DFM — closest
-in spirit to what this course builds); and the generalized DFM literature of
-@forni2000generalized, which lets factors load with leads and lags.
+### Choice 2: 52-Week Differences
 
-## Practical Wisdom
+Weekly data carry ferocious seasonality: holidays, school calendars,
+weather, and week-ending conventions, none of it aligned across series. The
+WEI removes it by transformation: every input enters as its 52-week
+difference (in logs where appropriate),
 
-Hard-won rules, several rediscovered live in the P1 build:
+$$
+\tilde x_{i\tau}=\ln x_{i\tau}-\ln x_{i,\tau-52},
+$$ {#eq-yoy}
 
-1. **Breadth beats depth.** Ten series from ten sectors dominate thirty from
-   three. The factor model averages idiosyncratic noise *only if the noise is
-   actually idiosyncratic* — sectoral duplication correlates it.
-2. **The reference population is a modeling choice.** Standardization,
-   loadings, and scaling estimated over a sample containing April 2020 will
-   let one episode define the yardstick (the "standardization trap" —
-   [P1 journal](../../practica/p1-weekly-tracker/journal.qmd), entry 2).
-   Calibrate on normal times, or model the outliers explicitly; never let
-   them in silently.
-3. **Transformations do the seasonal work.** 52-week (or 12-month)
-   differences are a seasonal adjustment in disguise. Know what your
-   transformation is *implicitly* assuming before Session 3 makes it
-   explicit.
-4. **Inspect loadings like regression coefficients.** A "wrong-signed" or
-   near-zero loading is information: P1's bank-credit series loads ≈ 0
-   because credit-line drawdowns make it acyclical in year-over-year terms.
-   The model told us something true about the data; listen before deleting.
-5. **One factor until proven otherwise.** Extra factors buy sectoral color at
-   the cost of rotation ambiguity and estimation noise. The Bai–Ng criteria
-   are the referee, but parsimony is the prior.
+the growth of each week over the same week one year earlier. Any seasonal
+pattern that repeats annually cancels in the subtraction, with no seasonal
+model estimated and no adjustment procedure to maintain.
 
-## Historical Note
+The price has two parts, and both are visible in @fig-yoy-echo. First, the
+units change: the transformed series measures *trailing-year* growth, so the
+index is smoother and slower than the underlying weekly pulse: a genuine
+one-week collapse enters gradually and lingers. Second, every extreme week
+returns. Because week $\tau-52$ sits in the denominator of this year's
+comparison, the collapse of April 2020 reappears, sign-flipped, as a
+spurious surge in April 2021. This is the
+[base effect]{.glossary-term data-term="base-effect"}: a movement in a
+year-over-year series driven by the comparison week a year earlier rather
+than by anything current. A tracker's user must know the difference between
+news and an anniversary.
 
-The intellectual line runs eighty years: @burns1946measuring's reference
-cycles, distilled by @stock1989new into a probabilistic coincident index
-(their experimental index is a one-factor DFM estimated on four monthly
-series — recognizably the model in @sec-dfm); scaled to large $N$ by the
-principal-components consistency results [@stock2002forecasting;
-@bai2002determining] and the generalized DFM [@forni2000generalized]; and
-made operational for the ragged edge by @giannone2008nowcasting and the
-estimation technology of @doz2011twostep and @banbura2014maximum. The Weekly
-Economic Index is this whole history compressed into one public time series
-updated every Thursday morning.
+::: {#fig-yoy-echo}
+::: {.content-visible when-format="html"}
+![](/sessions/02-dynamic-factor-models/figures/fig-yoy-echo.svg){fig-alt="Top panel: a raw weekly series with strong annual seasonality and a sudden collapse. Bottom panel: its 52-week log difference, with seasonality removed but the collapse echoing with opposite sign one year later."}
+:::
+::: {.content-visible unless-format="html"}
+![](/sessions/02-dynamic-factor-models/figures/fig-yoy-echo.pdf)
+:::
+[What the 52-week difference removes, and what it costs]{.smallcaps}. Top: a raw weekly series with a repeating annual pattern and a genuine mid-sample collapse. Bottom: the 52-week log difference. The seasonal pattern cancels without any model, but the collapse now enters in trailing-year units, and it echoes with the opposite sign exactly one year later, when the collapsed weeks rotate into the comparison base.
+:::
+
+The transformation, in other words, is a seasonal adjustment in disguise:
+one that works only for patterns that repeat on a fixed 52-week cycle.
+Floating holidays drift against week numbers, and every few years a
+[53rd week]{.footnote-term data-index="53-week year"}^[Because 52 weeks are
+364 days, calendar years contain 52 weeks and a fraction; week-numbering
+conventions insert a 53rd week roughly every five to six years, misaligning
+"the same week last year" for every series at once.] breaks the alignment
+entirely. What the transformation assumes implicitly, Session 3 will model
+explicitly.
+
+### Choice 3: One Factor, Scaled to GDP
+
+The WEI extracts a single principal component from the ten transformed
+series and then confronts the rotation problem of @sec-rotation head-on: a
+factor has no units. The solution is a scaling regression: regress
+four-quarter GDP growth on the quarterly-averaged factor and report the
+fitted value, so that a WEI reading of 2 can be read as "consistent with GDP
+growth of about 2 percent over the trailing year." The P1 build does the same
+and estimates, on its calibration sample,
+$\text{tracker}=2.05+0.90\times\text{factor}$ with a quarterly $R^2$ of
+0.63. The regression is not decoration; it is the final, essential
+normalization, and it inherits every property of the sample it is fit on.
+
+Which sample that should be is the sharpest lesson of the practicum. A
+[coincident index]{.glossary-term data-term="coincident-index"} standardizes
+its inputs and calibrates its scaling over some reference sample, and that
+sample choice is a modeling decision. The P1 journal's second entry records
+what happens otherwise: standardizing over a sample that includes April
+2020, when transformed claims sat roughly eight standard deviations from
+normal, inflates every standard deviation so badly that the 2008–09
+recession shrinks to about one standard deviation and nearly vanishes from
+the fitted tracker. One episode redefined the yardstick for every other
+episode. The repair is a deliberate
+[calibration window]{.glossary-term data-term="calibration-window"}: estimate
+means, variances, factor weights, and the GDP scaling on a sample of normal
+times (the build uses pre-2020 data), then apply those fixed parameters to
+the full history, so that extreme episodes are *measured* on a normal-times
+yardstick rather than allowed to compress it. Every standardization has a
+reference population; choosing it is modeling, not housekeeping.
+
+### Choice 4: Simplicity, Deliberately
+
+The published WEI is principal components, not a full dynamic factor model,
+and its maintainers know both options. The choice is instructive. A
+transparent index that anyone can recompute has operational value, and on a
+nearly balanced weekly panel the static estimator gives up little. The full
+state-space treatment earns its complexity when the ragged edge, uncertainty
+bands, or news attribution are required, which is why the same authors'
+production systems, and this course's capstone, use the machinery of
+@sec-dfm. The 2020 episode forced even the simple index to adapt: the
+published methodology was adjusted when the pandemic's outliers distorted the
+historical relationships: their production version of the standardization
+trap. [Exercise 10](#exercise-session2-10) reads the published record of
+what changed.
+
+@fig-edge-factor shows the state-space payoff at the point where it matters
+operationally: the newest weeks of the panel, where some series have
+reported and others have not.
+
+::: {#fig-edge-factor}
+::: {.content-visible when-format="html"}
+![](/sessions/02-dynamic-factor-models/figures/fig-edge-factor.svg){fig-alt="Filtered factor estimate with widening uncertainty band across the ragged edge, where principal components stops at the last complete week."}
+:::
+::: {.content-visible unless-format="html"}
+![](/sessions/02-dynamic-factor-models/figures/fig-edge-factor.pdf)
+:::
+[What the state-space form buys at the edge]{.smallcaps}. Principal components requires complete rows, so its factor path ends at the last week in which every series has reported. The filtered estimate continues through the ragged edge, using whichever series have arrived, with a band that widens as the information thins.
+:::
+
+The WEI has cousins, and knowing them frames the design space. The Chicago
+Fed's CFNAI extracts one factor from 85 monthly series by principal
+components; it is the direct descendant of the @stock1989new coincident index,
+which was the first to state the factor-plus-filter program explicitly. The
+ADS index of @aruoba2009real runs an exact mixed-frequency dynamic factor
+model on daily through quarterly data, and is closest in spirit to what this
+course builds. @baumeister2024tracking push the same design to weekly indices for
+each U.S. state. Between the transparent PCA tracker and the full
+state-space system lies most of applied nowcasting, and knowing when the
+simple end of the spectrum suffices is part of the craft.
+
+## From Comovement to a Production System {#sec-factor-summary}
+
+The session began with a Thursday panel that disagreed with itself. The
+resolution was not a better single indicator but a model of why indicators
+agree at all: a small number of pervasive factors, read through loadings,
+with everything series-specific modeled as such. It is worth an inventory of
+what that model now produces, because each item traces to a specific piece of
+machinery.
+
+A factor estimate with a defensible weighting comes from the precision logic
+of @sec-witnesses, automated by principal components. An honest account of
+what is identified comes from @sec-rotation, enforced by a stated
+normalization and a scaling regression into GDP units. Ragged-edge estimates
+with uncertainty bands, forecasts, a likelihood, and release-by-release news
+attribution come from the state-space form of @sec-dfm and whichever
+estimator in @tbl-estimators the application justifies. And a public,
+reproducible weekly tracker comes from four design choices whose costs are
+now explicit.
+
+What the session did not solve, it postponed deliberately, and one
+postponement now stands in the way. Every weekly series in this session
+entered through the 52-week difference, and @sec-tracker showed what that
+transformation really is: a seasonal adjustment in disguise, valid only for
+patterns that repeat on a fixed annual cycle, paid for in trailing-year units
+and anniversary echoes. High-frequency data deserve better: a model in which
+the seasonal pattern is estimated, can evolve, and can be separated from the
+signal at the data's own frequency. What such a model looks like for weekly and even
+hourly data, and what "seasonally adjusted" precisely means once you must
+produce it yourself, is Session 3.
 
 ## Exercises {.unnumbered}
 
-::: {.exercise}
-**1. State space fluency.** Write the full system matrices $(T, R, Q, Z, H)$
-for a *two*-factor DFM with a VAR(2) factor process, AR(1) idiosyncratics,
-and $N = 5$ series. What is the state dimension? Where exactly does the
-Mariano–Murasawa row for quarterly GDP go, and which extra states does it
-require?
+Exercises marked **[core]** prepare material used later in the course.
+
+::: {.solutions-companion .content-visible when-format="pdf"}
+Hints and complete worked solutions are collected in the companion
+[Session 2 Exercise Hints & Worked Solutions](solutions.pdf). The companion
+restates every problem, so it can be read on its own.
 :::
 
-::: {.exercise}
-**2. Rotation, concretely.** Take the P1 panel and its PCA factor. Construct
-a different loading/factor pair that fits the data identically (any invertible
-$M$ will do) but whose "factor" would tell a nonsense economic story. State
-the normalization that rules your construction out.
-:::
-
-::: {.exercise}
-**3. Common shares.** For each of the four P1 series, compute the share of
-variance explained by the factor. Rank the series by usefulness to the
-tracker. Does the ranking match the loadings? Should it?
-:::
-
-::: {.exercise}
-**4. Two-step upgrade.** Implement @doz2011twostep on the P1 panel: fix
-$\hat\Lambda$ from PCA, fit an AR(1) to the PCA factor, cast as state space,
-and run the Kalman smoother. Compare the smoothed factor to the raw PCA
-factor — where do they differ most, and why does the difference concentrate
-where data is thin or noisy?
-:::
-
-::: {.exercise}
-**5. A news decomposition by hand.** Using your Exercise 4 model: delete the
-final four weeks of initial claims, filter, record the nowcast; restore one
-week at a time and recompute. Verify the revisions sum across releases, and
-that each equals gain × surprise.
-:::
-
-::: {.exercise}
-**6. Choosing $r$ on real data.** Download the FRED-MD monthly panel, apply
-the @bai2002determining $IC_{p2}$ criterion, and report the chosen number of
-factors. Plot the loadings of factor 2. Does it have a sectoral
-interpretation?
-:::
-
-::: {.exercise}
-**7. WEI archaeology (bridge to P1 v2).** The published WEI adjusted its
-methodology during 2020. From @lewis2022weekly and the Dallas Fed's
-documentation, identify what changed and relate it precisely to the
-standardization trap in the P1 journal. Propose — in one page — the v2 design
-for our four-series tracker that best imports the lesson.
-:::
+{{< include /sessions/02-dynamic-factor-models/exercises.qmd >}}
 
 ## Further Reading {.unnumbered}
 
-- @stock2002forecasting and @bai2002determining — the two pillars of
-  large-$N$ factor econometrics; read for the theorems' *conditions*, which
-  are where the practice lives.
-- @doz2011twostep and @doz2012quasi — estimation as actually done in
-  production; the two-step paper is the one to implement first.
-- @banbura2014maximum — EM with arbitrary missingness; the nowcasting
-  workhorse.
-- @lewis2022weekly — **the practicum paper**; read with the P1 build open.
-- @giannone2008nowcasting — reread §3 now that you own the DFM; the model
-  will look familiar in a way it could not have after Session 1.
+- @stock2002forecasting and @bai2002determining are the two pillars of
+  large-panel factor econometrics. Read them for the theorems' *conditions*,
+  weak dependence and pervasiveness, which is where the practice lives.
+
+- @boivin2006more documents when more series make factor estimates worse; it
+  is the empirical companion to the correlated-witness floor
+  of @sec-witnesses.
+
+- @doz2011twostep develops the two-step estimator implemented in
+  [Exercise 7](#exercise-session2-7); @doz2012quasi supplies the
+  quasi-maximum-likelihood theory behind it.
+
+- @banbura2014maximum is the EM reference for arbitrary missingness patterns
+  and the standard citation behind production nowcasting systems.
+
+- @lewis2022weekly is the practicum paper; read it with the P1 build open.
+  @wegmuller2023weekly replicates and extends it, and is a model of what a
+  careful replication looks like.
+
+- @giannone2008nowcasting deserves a rereading now: its model is the
+  factor-plus-aggregation state-space system of @sec-dfm, and it will look
+  familiar in a way it could not have after Session 1.
 
 ## Session Glossary {.unnumbered #sec-session2-glossary}
+
+The glossary collects the bold technical terms introduced in this session.
+
+::: {.content-visible when-format="html"}
+Hover over any dotted-underlined glossary term to see the same definition in
+place.
+:::
+
+::: {.content-visible when-format="pdf"}
+Every bold glossary term in the notes is linked to its definition below. After
+following a link, use the PDF viewer's Back command to return to the passage.
+:::
 
 {{< include /sessions/02-dynamic-factor-models/glossary.qmd >}}

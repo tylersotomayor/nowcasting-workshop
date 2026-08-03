@@ -1,0 +1,39 @@
+% The state-space payoff at the ragged edge: the static estimate stops at
+% the last complete row; the filtered factor continues with a widening band.
+\documentclass[border=3pt]{standalone}
+\input{nwfig}
+\directlua{dofile("fig-edge-factor-data.lua")}
+\begin{document}
+\begin{tikzpicture}
+\begin{axis}[
+  nwaxis,
+  width=12.4cm, height=6.4cm,
+  xmin=0, xmax=61,
+  ymin=-3.2, ymax=3.2,
+  xlabel={week},
+  ylabel={factor, standardized units},
+  ytick={-2,0,2},
+  legend style={at={(0.015,0.03)}, anchor=south west},
+  legend columns=2,
+]
+
+\fill[nwMut!14] (axis cs:\nwEdRag,-3.2) rectangle (axis cs:\nwEdN,3.2);
+\node[text=nwMut, font=\footnotesize, anchor=north, align=center]
+  at (axis cs:56.5,3.05) {ragged\\ edge};
+
+\addplot[name path=hi, draw=none, forget plot] coordinates {\nwEdHi};
+\addplot[name path=lo, draw=none, forget plot] coordinates {\nwEdLo};
+\addplot[nwBlue!16, forget plot] fill between[of=hi and lo];
+
+\addplot[nwMut, line width=0.9pt, dashed] coordinates {\nwEdTrue};
+\addlegendentry{true factor}
+
+\addplot[nwOrange, line width=1.2pt] coordinates {\nwEdStatic};
+\addlegendentry{static estimate (complete rows only)}
+
+\addplot[nwBlue, line width=1.35pt] coordinates {\nwEdFilt};
+\addlegendentry{filtered estimate, $\pm 2$ s.d.}
+
+\end{axis}
+\end{tikzpicture}
+\end{document}

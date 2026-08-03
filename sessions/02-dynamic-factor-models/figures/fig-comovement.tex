@@ -1,0 +1,43 @@
+% Comovement in a stylized panel: eight standardized series generated from
+% one factor. The shared cycle is visible everywhere except the last panel,
+% whose loading is near zero.
+\documentclass[border=3pt]{standalone}
+\input{nwfig}
+\directlua{dofile("fig-comovement-data.lua")}
+\begin{document}
+\begin{tikzpicture}
+
+\begin{groupplot}[
+  group style={group size=4 by 2, horizontal sep=0.55cm, vertical sep=0.85cm},
+  nwaxis,
+  width=4.35cm, height=3.1cm,
+  xmin=0, xmax=121,
+  ymin=-4.4, ymax=3.2,
+  xtick=\empty, ytick=\empty,
+  axis lines=left,
+  title style={font=\footnotesize, text=nwInk, yshift=-2pt},
+]
+
+\newcommand{\cmpanel}[2]{%
+  \nextgroupplot[title={#2}]
+  \addplot[nwMut, line width=0.7pt, opacity=0.85] coordinates {\nwCmFactor};
+  \addplot[nwBlue, line width=0.85pt] coordinates {#1};
+}
+
+\cmpanel{\nwCmSA}{series 1}
+\cmpanel{\nwCmSB}{series 2}
+\cmpanel{\nwCmSC}{series 3}
+\cmpanel{\nwCmSD}{series 4}
+\cmpanel{\nwCmSE}{series 5}
+\cmpanel{\nwCmSF}{series 6}
+\cmpanel{\nwCmSG}{series 7}
+\cmpanel{\nwCmSH}{series 8: loading $\approx 0$}
+
+\end{groupplot}
+
+\node[text=nwInk, font=\footnotesize, anchor=north west]
+  at ($(group c1r2.outer south west)+(0.25,-0.15)$)
+  {each panel: one standardized series (blue) against the common factor (gray)};
+
+\end{tikzpicture}
+\end{document}

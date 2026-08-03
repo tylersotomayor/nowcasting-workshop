@@ -10,127 +10,170 @@ format:
     footer: "Nowcasting with High-Frequency Data — Session 2"
 ---
 
-## Last session, one witness. Today, dozens.
+## Thursday, 8:30, four releases
 
-- Session 1: the Kalman filter optimally reads **one** noisy indicator
-- Real nowcasting: FRED-MD curates 127 monthly series; the Fed watches hundreds
-- The oldest fact in macro: **comovement** — when activity turns, it turns *everywhere*
-- Burns & Mitchell (1946) saw it; Sargent & Sims (1977) formalized it:
+- Initial claims: **above** the model's expectation
+- Continued claims: about as expected
+- Bank credit, consumer loans: sideways
+- Session 1 says exactly how to read **one** of these. Which one?
 
 ::: {.fragment}
-**The business cycle is low-dimensional.** A handful of factors — often one —
-drive the common movement of everything we measure.
+Wrong question. The panel's *correlation* is not a nuisance to fight —
+it is the signal. Today: the model built on that fact.
 :::
 
-## You've already seen the payoff
+## The oldest fact in macro: comovement
 
-Practicum 1, four public series, one factor:
+- When activity turns, it turns everywhere: employment, production, sales,
+  freight, credit — together
+- Burns & Mitchell (1946) built the NBER chronology on it;
+  Sargent & Sims (1977) formalized it
 
-- correlation **0.90** with the official ten-series WEI
-- pre-2020 quarterly R² of **0.63** against GDP growth
+::: {.fragment}
+**The business cycle is low-dimensional.** A handful of common factors —
+often one — drive the shared movement of everything we measure.
 
-Today: the machinery that makes this principled — and that fixes what PCA
-cannot do.
+You've seen the payoff: P1's four public series, one factor →
+**correlation 0.90** with the official ten-series WEI.
+:::
 
 ## The static factor model
 
 $$
-x_t = \Lambda f_t + e_t, \qquad r \ll N
+x_\tau = \Lambda f_\tau + e_\tau, \qquad k \ll N
 $$
 
-- $\Lambda$: **loadings** — each series' exposure to the common state
-- $e_t$: **idiosyncratic** — measurement error + sector-specific shocks
-- Each standardized series splits: **common share** vs. **idiosyncratic share**
-- A good indicator = high common share, *not* individually interesting
-
-## The rotation problem
-
-For any invertible $M$: $\;(\Lambda M^{-1})(M f_t) $ fits identically.
-
-- Factors are identified only up to **rotation, sign, scale**
-- Managed by normalization: $\operatorname{Var}(f)=I$, $\Lambda'\Lambda$ diagonal, sign convention
-- Two honest consequences:
-  - factors have **no units** → scale against GDP before publishing a number
-  - "the activity factor" is an **interpretation**, earned by loadings, not algebra
-
-## Principal components, and why it works
-
-Least squares on $\sum_{i,t}(x_{it} - \lambda_i' f_t)^2$ → top eigenvectors. Then:
-
-- **Consistency as $N, T \to \infty$** (Stock–Watson 2002; Bai–Ng 2002),
-  even with weakly correlated idiosyncratics
-- More series help: every series is another noisy **vote** on $f_t$
-- Choosing $r$: Bai–Ng criteria + loadings inspection; nowcasting practice: **1–2 factors**
+- $\Lambda$: **loadings** — each series' exposure to the common factors
+- $e_\tau$: **idiosyncratic** — sampling error + sector-specific movement
+- Standardized series split: $1 = \underbrace{\lVert\lambda_i\rVert^2}_{\text{common share}} + \sigma^2_{e,i}$
 
 ::: {.fragment}
-What PCA cannot do: **dynamics** (no forecasts), **missing data** (no ragged
-edge), **uncertainty** (no bands). All three point back to Session 1.
+A good indicator has a high **common share** — not an interesting personality.
 :::
 
-## The dynamic factor model
+## What the data cannot decide
+
+For any invertible $M$: $\;(\Lambda M^{-1})(Mf_\tau)$ fits *identically*.
+
+- Factors identified only up to **rotation, sign, scale**
+- Managed by normalization: $\operatorname{Var}(f)=I$, $\Lambda'\Lambda$
+  diagonal, a sign rule
+- Two honest consequences:
+  - factors have **no units** → scale against GDP before publishing a number
+  - "the activity factor" is an **interpretation**, earned from loadings
+
+## Reading the panel: witnesses
+
+Two series, $\lambda=0.8$, noise $0.36$, prior $f\sim\mathcal N(0,1)$;
+observe $-1.5$ and $-0.5$:
 
 $$
 \begin{aligned}
-x_t &= \Lambda f_t + e_t \\
-f_t &= A_1 f_{t-1} + \cdots + A_p f_{t-p} + u_t \\
-e_{it} &= \rho_i e_{i,t-1} + \varepsilon_{it}
+\mathbb E[f\mid x] &= \tfrac{20}{41}(-1.5) + \tfrac{20}{41}(-0.5) = -0.98\\
+\operatorname{Var}(f\mid x) &= \tfrac{9}{41} \approx 0.22
 \end{aligned}
 $$
 
-State space: stack $f_t$ *and* the $e_{it}$ in the state, $Z = (\Lambda \;\; I_N)$, $H = 0$
-— the noise is promoted into the state, where it has dynamics.
+- Precisions **add**: one witness $\to$ variance $0.36$; two $\to$ $0.22$
+- Weight per witness: $\lambda_i/\sigma^2_{e,i}$ — exposure over noise
+- Near-zero loading $\Rightarrow$ near-zero weight, however dramatic the series
+
+## Breadth beats depth
+
+![](figures/fig-witnesses.svg){width=88%}
+
+Correlated idiosyncratic noise ($\rho_e$) puts a **floor** under uncertainty:
+an unlimited sector = $1/\rho_e$ independent witnesses (Boivin–Ng 2006).
+
+## Principal components
+
+Least squares over loadings *and* factors → the first eigenvector of the
+panel's covariance matrix; the factor is a weighted cross-sectional average.
+
+- **Consistent as $N,n\to\infty$**, even with weak idiosyncratic correlation
+  (Stock–Watson 2002; Bai–Ng 2002)
+- P1 weights, read like coefficients: claims **0.69/0.69**, consumer loans
+  0.20, bank credit **−0.08** — the estimator discovered the witness rule
+- Choosing $k$: Bai–Ng criteria referee; parsimony is the prior
+
+## What PCA cannot do → state space
+
+PCA is **static** (no forecasts) and **complete-data** (no ragged edge),
+with **no bands**.
+
+$$
+\begin{aligned}
+x_\tau &= \Lambda f_\tau + e_\tau\\
+f_\tau &= A f_{\tau-1} + u_\tau,
+\qquad e_{i\tau} = \rho_i e_{i,\tau-1} + \varepsilon_{i\tau}
+\end{aligned}
+$$
+
+State $= (f_\tau, e_{1\tau},\ldots,e_{N\tau})$, $\;Z = (\Lambda \;\; I_N)$,
+$\;H = 0$ — the noise is *promoted into the state* (Session 1's A2 demands it).
 
 ::: {.fragment}
-Kalman filter now delivers: factor + bands · forecasts · likelihood ·
-**ragged edge for free** · add the tent-weight GDP row → Giannone–Reichlin–Small (2008)
+One Kalman pass: factor + bands · forecasts · likelihood ·
+**ragged edge natively** · tent-weight GDP row → Giannone–Reichlin–Small (2008)
 :::
 
 ## Estimation, three ways
 
-1. **PCA** — fast, transparent; balanced panels only *(= the P1 build)*
-2. **Two-step** (Doz–Giannone–Reichlin 2011) — PCA for parameters, then one
-   Kalman pass over the ragged panel; the daily-production workhorse
-3. **ML via EM** (Doz et al. 2012; Bańbura–Modugno 2014) — smoother ↔
-   regressions until convergence; arbitrary missingness; the central-bank standard
+1. **PCA** — fast, transparent, balanced panels *(= the P1 build)*
+2. **Two-step** (Doz–Giannone–Reichlin 2011) — PCA for parameters, one
+   filter/smoother pass over the ragged panel; the production workhorse
+   *(= Exercise 7)*
+3. **EM / quasi-ML** (Doz et al. 2012; Bańbura–Modugno 2014) — smoother ↔
+   regressions until convergence; arbitrary missingness; the central-bank
+   standard
 
 Course path: P1 did (1) → exercises do (2) → capstone does (2) or (3).
 
-## The news decomposition, operational
+## News, now operational
 
 $$
-\Delta\text{nowcast} \;=\; \sum_{i \,\in\, \text{releases}} w_i \times
-\big(\,x_{it} - \mathbb{E}[x_{it} \mid \Omega_{old}]\,\big)
+\Delta\text{nowcast} = \sum_{i\,\in\,\text{releases}} w_i
+\bigl(x_{i\tau} - \mathbb E[x_{i\tau}\mid\Omega_{old}]\bigr)
 $$
 
-- $w_i$: from the Kalman gain — big for high common share, short lag, clean measurement
-- "Retail sales surprised +0.4pp → nowcast +0.07pp," **derived**
-- Careful: the model's surprise ≠ the consensus surprise — say which expectation was beaten
+- $w_i$ from the estimated gain: big for **high common share, early
+  arrival, low noise**
+- Releases arriving together: attribute **jointly** — sequential credit
+  depends on processing order (Exercise 8)
+- The model's surprise ≠ the consensus surprise; say which one was beaten
 
 ## Anatomy of the WEI (Lewis et al. 2022)
 
-- **10 weekly series, 5 sectors** — breadth is variance insurance
-  (P1's claims-only trough was 11pp too deep in April 2020)
-- **52-week differences** — seasonal adjustment in disguise; price: trailing-year units
-- **One factor, PCA, GDP scaling** — WEI = 2 reads "≈2% growth over the year"
-- 2020 forced a methodology adjustment — their production version of
-  **the standardization trap** from the P1 journal
+1. **Ten series, five sectors** — breadth is variance insurance
+   (P1's claims-only trough: 11pp too deep in March 2020)
+2. **52-week differences** — seasonal adjustment in disguise; price:
+   trailing-year units + the **base-effect echo**
+3. **One factor, scaled to GDP** — the normalization made useful:
+   P1's $2.05 + 0.90 \times$ factor, $R^2 = 0.63$
+4. **A calibration window** — 2020 in the estimation sample stretches the
+   yardstick for every other episode (the standardization trap)
 
-Cousins: CFNAI (85 series, monthly) · ADS (mixed-frequency exact DFM)
+## Do the work
 
-## Practical wisdom
+**[Session 2 playground](../../interactives/factor-playground.qmd)** — five labs in order:
 
-1. **Breadth beats depth** — sectoral duplication correlates the "idiosyncratic" noise
-2. **The reference population is a choice** — calibrate on normal times or model outliers; never silently
-3. **Transformations do seasonal work** — know what 52-week differencing assumes (→ Session 3)
-4. **Read loadings like coefficients** — P1's bank credit loads ≈ 0 because credit-line
-   drawdowns make it acyclical; the model was *right*
-5. **One factor until proven otherwise**
+1. two witnesses of one factor;
+2. the witness floor;
+3. rotation, sign, and scale;
+4. filtering the ragged edge; and
+5. the standardization trap.
 
-## Next
+Then the [Session 2 exercises](notes.qmd#exercises): hints and worked
+solutions collapse on the website; the
+[solutions companion](solutions.qmd) prints everything.
 
-- **Practicum 1 is live** — brief, instructor build, journal; Exercises 4–5
-  upgrade it to the two-step DFM
-- **Session 3:** what 52-week differencing was hiding — seasonal adjustment
-  of high-frequency data, on hourly electricity load
+## Next session
+
+- Every weekly series today entered as a **52-week difference** — a seasonal
+  adjustment in disguise, valid only for fixed annual patterns
+- Costs now visible: trailing-year units, anniversary echoes, floating
+  holidays, 53-week years
+- **Session 3:** model the seasonality explicitly — STL, MSTL, TBATS, on
+  hourly electricity load
 - Reading: Doz–Giannone–Reichlin (2011); reread Giannone–Reichlin–Small §3 —
   it will look familiar now

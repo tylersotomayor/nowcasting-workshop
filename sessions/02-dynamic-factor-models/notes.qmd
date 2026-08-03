@@ -1,25 +1,33 @@
 ---
 title: "Dynamic Factor Models & Weekly Economic Trackers"
-subtitle: "Session 2 · Lecture notes"
+subtitle: "Session 2"
 author: "Tyler Sotomayor"
-date: 2026-07-30
-date-format: "dddd, D MMMM YYYY"
 
-# ————— chapter opener ————— (see ../_pdf/handbook.tex)
+# ————— chapter opener —————
+# The PDF partials in ../_pdf read these; the HTML opener derives the session
+# kicker from `subtitle` and the course from the navbar title. Uncomment the
+# epigraph pair to set one above the contents strip.
 kicker: "Session 2"
 course: "Nowcasting with High-Frequency Data"
-strand: "Lecture notes"
 contents-label: "Contents of this session"
+solutions-companion: true
+# epigraph: "..."
+# epigraph-source: "..."
 
 number-sections: true
 toc-depth: 3
 
+# Figure titles sit above the figure, in small caps, as in the handbook.
 fig-cap-location: top
+# In-text citations link to their bibliography entry in both formats.
 link-citations: true
 
+execute:
+  freeze: true
+  echo: false
+  warning: false
 filters:
   - ../../filters/course-apparatus.lua
-
 css:
   - ../notes-ebook.css
 format:
@@ -27,6 +35,7 @@ format:
     include-after-body: ../notes-chapter.html
   pdf:
     documentclass: article
+    fig-pos: H
     geometry:
       - letterpaper
       - top=1in

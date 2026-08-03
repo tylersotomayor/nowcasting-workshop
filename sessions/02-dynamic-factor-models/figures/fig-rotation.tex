@@ -1,0 +1,45 @@
+% Identical fit, different factors: (lambda, f), (2 lambda, f/2), and
+% (-lambda, -f) generate the same common component for every series.
+\documentclass[border=3pt]{standalone}
+\input{nwfig}
+\directlua{dofile("fig-rotation-data.lua")}
+\begin{document}
+\begin{tikzpicture}
+
+\begin{groupplot}[
+  group style={group size=3 by 1, horizontal sep=0.7cm},
+  nwaxis,
+  width=5.6cm, height=4.6cm,
+  xmin=0, xmax=91,
+  ymin=-3.4, ymax=3.4,
+  xtick=\empty,
+  ytick={-2,0,2},
+  title style={font=\footnotesize, text=nwInk, yshift=-2pt},
+]
+
+\nextgroupplot[
+  title={$(\Lambda,\ f_\tau)$},
+  ylabel={standardized units},
+  legend style={at={(0.03,0.97)}, anchor=north west},
+]
+\addplot[nwOrange, line width=1.15pt] coordinates {\nwRoFit};
+\addlegendentry{common component}
+\addplot[nwBlue, line width=1.0pt] coordinates {\nwRoF};
+\addlegendentry{factor}
+
+\nextgroupplot[title={$(2\Lambda,\ f_\tau/2)$}]
+\addplot[nwOrange, line width=1.15pt] coordinates {\nwRoFit};
+\addplot[nwBlue, line width=1.0pt] coordinates {\nwRoHalf};
+
+\nextgroupplot[title={$(-\Lambda,\ -f_\tau)$}]
+\addplot[nwOrange, line width=1.15pt] coordinates {\nwRoFit};
+\addplot[nwBlue, line width=1.0pt] coordinates {\nwRoNeg};
+
+\end{groupplot}
+
+\node[text=nwInk, font=\footnotesize, anchor=north]
+  at ($(group c2r1.outer south)+(0,-0.2)$)
+  {the orange common component (everything the data can see) is identical in all three panels};
+
+\end{tikzpicture}
+\end{document}

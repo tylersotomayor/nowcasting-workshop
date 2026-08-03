@@ -12,7 +12,7 @@ PDF, followed by the course-wide glossary and index.
 | # | Session | Materials | Status |
 |---|---------|-----------|--------|
 | 1 | The Nowcasting Problem; State Space Models & the Kalman Filter | [notes](01-state-space-kalman/notes.qmd) · [solutions](01-state-space-kalman/solutions.qmd) · [slides](01-state-space-kalman/slides.qmd) · [playground](../interactives/kalman-playground.qmd) | live |
-| 2 | Dynamic Factor Models; Weekly Economic Trackers (Lewis et al. 2022) | [notes](02-dynamic-factor-models/notes.qmd) · [slides](02-dynamic-factor-models/slides.qmd) · [P1](../practica/p1-weekly-tracker/index.qmd) | live |
+| 2 | Dynamic Factor Models; Weekly Economic Trackers (Lewis et al. 2022) | [notes](02-dynamic-factor-models/notes.qmd) · [solutions](02-dynamic-factor-models/solutions.qmd) · [slides](02-dynamic-factor-models/slides.qmd) · [playground](../interactives/factor-playground.qmd) · [P1](../practica/p1-weekly-tracker/index.qmd) | live |
 | 3 | Seasonal Adjustment of High-Frequency Data (STL / MSTL / TBATS) | — | in development |
 | 4 | Text as Data: From VADER to LLM-Based Sentiment Indicators | — | in development |
 | 5 | ML for Time Series + Time-Series Foundation Models | — | in development |

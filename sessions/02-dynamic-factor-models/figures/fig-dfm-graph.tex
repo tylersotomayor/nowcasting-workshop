@@ -1,0 +1,58 @@
+% The dynamic factor model as a directed graph. The point of the figure is
+% the contrast with Session 1's state-space graph: the measurement-noise
+% arrow is gone, because the idiosyncratic component is now a persistent
+% chain inside the state. H = 0.
+\documentclass[border=3pt]{standalone}
+\input{nwfig}
+\begin{document}
+\begin{tikzpicture}[
+  >={Stealth[length=4.4pt,width=3.4pt]},
+  state/.style={circle, draw=nwInk, line width=0.6pt, minimum size=10mm,
+                inner sep=0pt, text=nwInk},
+  obsv/.style={rectangle, draw=nwInk, line width=0.6pt, fill=nwBlue!12,
+               minimum size=9mm, inner sep=1pt, text=nwInk},
+  shock/.style={text=nwMut, inner sep=1pt},
+  lab/.style={text=nwMut, font=\footnotesize, inner sep=2pt},
+  link/.style={->, draw=nwInk, line width=0.6pt},
+  slink/.style={->, draw=nwMut, line width=0.5pt},
+]
+
+\def\dx{3.1}
+
+\foreach \i/\lbl in {0/{\tau-1}, 1/{\tau}, 2/{\tau+1}} {
+  \node[shock] (u\i) at (\i*\dx,  1.75) {$u_{\lbl}$};
+  \node[state] (f\i) at (\i*\dx,  0)    {$f_{\lbl}$};
+  \node[obsv]  (x\i) at (\i*\dx, -2.3)  {$x_{i,\lbl}$};
+  \node[state] (e\i) at (\i*\dx, -4.6)  {$e_{i,\lbl}$};
+  \node[shock] (w\i) at (\i*\dx, -6.35) {$\varepsilon_{i,\lbl}$};
+  \draw[slink] (u\i) -- (f\i);
+  \draw[slink] (w\i) -- (e\i);
+  \draw[link]  (f\i) -- node[lab, right] {$\lambda_i$} (x\i);
+  \draw[link]  (e\i) -- node[lab, right] {$1$} (x\i);
+}
+
+\draw[link] (f0) -- node[lab, above] {$A$} (f1);
+\draw[link] (f1) -- node[lab, above] {$A$} (f2);
+\draw[link] (e0) -- node[lab, above] {$\rho_i$} (e1);
+\draw[link] (e1) -- node[lab, above] {$\rho_i$} (e2);
+\draw[link, dashed, draw=nwMut] (-1.45,0) -- (f0);
+\draw[link, dashed, draw=nwMut] (f2) -- ($(f2)+(1.45,0)$);
+\draw[link, dashed, draw=nwMut] (-1.45,-4.6) -- (e0);
+\draw[link, dashed, draw=nwMut] (e2) -- ($(e2)+(1.45,0)$);
+
+% row labels
+\node[lab, anchor=east] at (-1.55,  1.75) {factor shocks};
+\node[lab, anchor=east] at (-1.6,   0)    {common factor};
+\node[lab, anchor=east] at (-1.6,  -2.3)  {observed series $i$ of $N$};
+\node[lab, anchor=east] at (-1.6,  -4.6)  {idiosyncratic state};
+\node[lab, anchor=east] at (-1.55, -6.35) {idiosyncratic shocks};
+
+% ---- the arrow that is no longer there: separate measurement noise ----
+\draw[dotted, nwOrange, line width=0.9pt]
+  (8.15,-1.05) -- (8.15,-1.75);
+\node[text=nwOrange] at (8.15,-1.4) {$\times$};
+\node[text=nwOrange, font=\footnotesize, anchor=west, align=left]
+  at (8.45,-1.4) {$H=0$: no separate\\ measurement noise};
+
+\end{tikzpicture}
+\end{document}
