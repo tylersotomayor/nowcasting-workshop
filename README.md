@@ -7,11 +7,14 @@ Sibling project of [tylersotomayor.com](https://tylersotomayor.com); deploys to
 
 ## Architecture
 
-**One source, three outputs.** Each session is a Quarto document that compiles to:
+**Shared sources, coordinated outputs.** Each session's body, exercises, and
+glossary are authored once and reused across:
 
 - the course **website** (HTML with KaTeX math and live OJS interactives),
 - **lecture notes** as a LaTeX-compiled PDF (linked as "Other Formats" on the page),
-- **slides** (reveal.js) as a sibling `slides.qmd` in the same session folder.
+- a staged web and printable **solutions companion**,
+- **slides** (reveal.js) as a sibling `slides.qmd` in the same session folder, and
+- the aggregated **course handbook**, glossary, and index.
 
 Interactive explorables (`interactives/`) are Observable JS cells embedded in
 Quarto pages — they run entirely in the reader's browser, no server.
@@ -32,6 +35,15 @@ Quarto pages — they run entirely in the reader's browser, no server.
 |---|---|
 | `quarto preview` | Live dev server |
 | `quarto render` | Full build to `_site/` (needs LaTeX for the PDFs) |
+| `python3 scripts/audit_session.py sessions/NN-slug` | Fast structural audit of one session |
+
+## Authoring standard
+
+Session 1 is the reference implementation for the course's editorial,
+pedagogical, visual, and cross-format decisions. Read
+[`docs/session-authoring-guide.md`](docs/session-authoring-guide.md) before
+creating or revising a session. Repository-specific agent instructions live in
+[`AGENTS.md`](AGENTS.md).
 
 ## Deploying
 

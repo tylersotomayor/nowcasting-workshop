@@ -20,6 +20,16 @@
 \setlength{\parindent}{0pt}
 \setlength{\parskip}{0.5em}
 
+% The index is reference apparatus rather than continuous prose. Set it more
+% compactly and open the gutter between its two columns; otherwise long entries
+% can appear to run into the entry opposite them.
+\makeatletter
+\patchcmd{\theindex}{\columnsep 35\p@}{\columnsep 52\p@}{}{}
+\patchcmd{\theindex}{\let\item\@idxitem}%
+  {\small\setstretch{1.0}\let\item\@idxitem}{}{}
+\renewcommand\indexspace{\par\vskip 3\p@ \@plus1\p@ \@minus1\p@\relax}
+\makeatother
+
 % ---------- running heads: section recto, page outer, hairline ----------
 \pagestyle{fancy}
 \fancyhf{}

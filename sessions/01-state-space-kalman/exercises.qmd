@@ -249,7 +249,7 @@ np.testing.assert_allclose(
 )
 ```
 
-The unrounded results are:
+The results, shown to six decimal places, are:
 
 | Quantity | $\tau=1$ | $\tau=2$ |
 |---|---:|---:|

@@ -1752,7 +1752,8 @@ restates every problem, so it can be read on its own.
 ## Further Reading {.unnumbered}
 
 - @durbin2012time, chs. 2 and 4--7, gives a systematic treatment of filtering,
-  diffuse initialization, smoothing, and likelihood evaluation.
+  [**diffuse initialization**]{.glossary-term data-term="diffuse-initialization"},
+  smoothing, and likelihood evaluation.
 
 - @harvey1989forecasting develops structural time series models and their
   economic applications.
