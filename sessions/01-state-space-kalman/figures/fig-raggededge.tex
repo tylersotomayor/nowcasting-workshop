@@ -1,0 +1,59 @@
+% Data availability on a single day, at weekly resolution. Replaces the earlier
+% matplotlib version: same picture, no execution dependency.
+\documentclass[border=3pt]{standalone}
+\input{nwfig}
+\begin{document}
+\begin{tikzpicture}[x=0.45cm, y=0.62cm,
+  cell/.style={draw=nwMut, line width=0.4pt},
+  have/.style={fill=nwBlue, draw=nwBlue},
+  want/.style={fill=none, draw=nwMut, line width=0.4pt},
+  rowlab/.style={text=nwInk, font=\footnotesize, anchor=east},
+  tick/.style={text=nwMut, font=\footnotesize, anchor=north},
+]
+
+\def\NW{26}
+\def\G{0.09}
+
+% indicator rows: name / last observed week / y
+\foreach \name/\last/\yy in {%
+  {Financial (daily)}/26/4,
+  {Initial claims (weekly)}/25/3,
+  {Retail sales (monthly)}/22/2,
+  {Industrial production (monthly)}/21/1%
+}{
+  \node[rowlab] at (-0.4,\yy+0.5) {\name};
+  \foreach \w in {0,...,25}{
+    \pgfmathparse{\w < \last ? 1 : 0}
+    \ifnum\pgfmathresult=1
+      \fill[have] (\w+\G,\yy+\G) rectangle (\w+1-\G,\yy+1-\G);
+    \else
+      \draw[want] (\w+\G,\yy+\G) rectangle (\w+1-\G,\yy+1-\G);
+    \fi
+  }
+}
+
+% the quarterly target: only the completed quarter is observed
+\node[rowlab] at (-0.4,0.5) {Real GDP (quarterly)};
+\fill[fill=nwOrange, draw=nwOrange] (\G,\G) rectangle (13-\G,1-\G);
+\draw[want] (13+\G,\G) rectangle (26-\G,1-\G);
+
+% today
+\draw[nwMut, line width=0.7pt, dash pattern=on 2pt off 2pt] (26,-0.1) -- (26,5.5);
+\node[text=nwMut, font=\footnotesize\itshape, anchor=south east] at (25.9,5.5) {today};
+
+% month ticks
+\foreach \x/\m in {2/Jan, 6.5/Feb, 11/Mar, 15.5/Apr, 20/May, 24.5/Jun}
+  \node[tick] at (\x,-0.15) {\m};
+
+% legend
+\begin{scope}[shift={(0.6,-1.7)}]
+  \fill[have] (0,0) rectangle (0.62,0.42);
+  \node[text=nwInk, font=\footnotesize, anchor=west] at (0.95,0.21) {Indicator, released};
+  \fill[fill=nwOrange, draw=nwOrange] (9.6,0) rectangle (10.22,0.42);
+  \node[text=nwInk, font=\footnotesize, anchor=west] at (10.55,0.21) {Target, released};
+  \draw[want] (17.9,0) rectangle (18.52,0.42);
+  \node[text=nwInk, font=\footnotesize, anchor=west] at (18.85,0.21) {Not yet released};
+\end{scope}
+
+\end{tikzpicture}
+\end{document}

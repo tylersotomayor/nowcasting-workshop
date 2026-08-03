@@ -1,0 +1,1159 @@
+
+::: {.content-visible unless-format="pdf"}
+::: {.callout-note appearance="simple" icon=false}
+These notes pair with the [slides](slides.qmd) and the interactive
+[Kalman filter playground](../../interactives/kalman-playground.qmd). The PDF
+version, compiled from the same source, is under "Other Formats."
+:::
+:::
+
+Suppose it is 8:29 on a release morning. Our current estimate of this quarter's
+GDP growth is 2.0 percent. At 8:30 a new indicator arrives below the model's
+expectation. The number is relevant, but it is noisy. How far should the GDP
+estimate move? How much narrower should its uncertainty band become? And how
+can we explain the revision afterward?
+
+Those are the questions for this session. The Kalman filter supplies the
+calculation, but we will not begin with the general matrix formula. We will
+first work through one release in a scalar model. The matrix version will then
+be a generalization of a calculation we already understand.
+
+By the end of the session, you should be able to:
+
+1. distinguish the period an observation describes from the date on which it
+   becomes available;
+2. compute a one-observation Kalman update and interpret the innovation, its
+   variance, and the gain;
+3. write a linear Gaussian state space model and run its prediction and update
+   steps;
+4. explain how missing observations and mixed frequencies enter a real-time
+   data vintage; and
+5. turn a filtered state into a quarterly GDP nowcast, an uncertainty band,
+   and a release-by-release news decomposition.
+
+The session assumes familiarity with matrix multiplication, transposes,
+variances and covariances, conditional expectation, and the multivariate
+normal distribution. The Gaussian conditioning result used to derive the
+filter is stated when we need it.
+
+## GDP Publication Lags, Revisions, and Nowcasting {#sec-problem}
+
+### Why GDP Must Be Estimated Before Its First Release
+
+Real GDP is a quarterly measure. In the United States, the advance estimate is
+released about four weeks after a quarter ends and is revised afterward. By
+the middle of a quarter, the latest official GDP observation therefore
+describes an economy that is already several months old.
+
+The gap matters because other decisions do not wait for the national accounts.
+Central banks meet, firms change production plans, and markets reprice assets
+while the current quarter is still under way. During that interval, evidence
+arrives from sources such as employment reports, industrial production, retail
+sales, weekly unemployment claims, electricity use, and payment data. Each
+indicator covers only part of the economy, and each contains noise, but together
+they say something about current activity.
+
+Nowcasting is the statistical problem of using those partial measurements to
+estimate the present [@giannone2008nowcasting]. If $y_Q$ is GDP growth in
+quarter $Q$, and $\Omega_r$ is the information available on release date
+$r$, the nowcast is
+
+$$
+\hat y_{Q\mid r}=\mathbb E[y_Q\mid\Omega_r].
+$$ {#eq-nowcast}
+
+The subscript $r$ matters. A nowcast is always attached to an information
+date. "Our estimate for 2027Q1" is incomplete unless we also say whether it was
+made in January, March, or after the quarter ended but before GDP was released.
+
+The terminology follows the target's position relative to the release calendar.
+A **forecast** concerns a future period. A **nowcast** concerns a period under
+way. A **backcast** concerns a completed period whose official value has not yet
+been released. In practice, the same model produces all three. Only the horizon
+changes.
+
+### Reference Periods, Release Dates, and Data Vintages {#sec-infoset}
+
+Real-time macroeconomic data have two dates:
+
+- The **reference period**, written $\tau$, is the week, month, or quarter the
+  observation describes.
+- The **release date**, written $r$, is the date on which that observation or
+  revision enters the forecaster's information set.
+
+For example, a retail-sales number may describe July, first appear in August,
+and be revised in September. It belongs to July in the economic model, but it
+must be absent from every data vintage constructed before its August release.
+Neither date can replace the other.
+
+We write $x_{i,\tau}^{(r)}$ for the value of series $i$, referring to period
+$\tau$, as it appeared in vintage $r$. @tbl-ledger records a small example.
+
+| Series and reference period | Vintage before release | First-release vintage | Later vintage |
+|---|---:|---:|---:|
+| July retail sales | missing | 0.4% | 0.2% |
+| July industrial production | missing | missing | −0.1% |
+| Previous-quarter GDP | −1.0% | −1.0% | −0.8% |
+
+: An illustrative vintage ledger. Columns are release dates; rows retain their economic reference periods. {#tbl-ledger}
+
+Moving from one column to the next can do two things. A previously empty cell
+can receive its first value, and an older value can be revised. Both events
+change $\Omega_r$. A production nowcasting system therefore stores the
+reference period, release timestamp, vintage value, and transformation applied
+to each observation.
+
+This distinction also clarifies real-time evaluation. Using predictor values
+that were unavailable on date $r$ is look-ahead bias. The value used later to
+score the nowcast is a separate choice. We may score against GDP's first release
+if the objective is to predict the initial print, or against a later vintage if
+the objective is to estimate activity as eventually measured. Both targets can
+be informative, but they answer different questions.
+
+### Notation Reference for Data Vintages, States, and Updates
+
+@tbl-notation is a reference for the notation used across the session. Each
+symbol is introduced again where it enters the argument; there is no need to
+memorize the table before continuing.
+
+| Symbol | Meaning |
+|---|---|
+| $\tau$ | Reference period of a state or observation |
+| $r$ | Release date, and therefore the date defining a data vintage |
+| $x_{i,\tau}^{(r)}$ | Value of series $i$ for reference period $\tau$ as available in vintage $r$ |
+| $Y_s^{(r)}$ | Observations through reference period $s$ that are available in vintage $r$ |
+| $a_{\tau\mid s}^{(r)},\ P_{\tau\mid s}^{(r)}$ | Conditional mean and covariance of state $\alpha_\tau$ given $Y_s^{(r)}$ |
+| $W_\tau^{(r)}$ | Matrix selecting the observations available for period $\tau$ in vintage $r$ |
+| $T,R,Z$ | State transition, state-shock loading, and measurement loading matrices |
+| $Q,H$ | State-shock and measurement-error covariance matrices |
+| $Z_\tau^{(r)},\ H_\tau^{(r)}$ | Measurement matrix and error covariance after selecting the observed rows |
+| $T(Q),\ Z_Q$ | Final monthly reference period for quarter $Q$ and the row mapping the state into quarterly GDP |
+| $v_\tau,F_\tau,K_\tau$ | Innovation, innovation covariance, and Kalman gain |
+| $q,\pi_\tau,\bar\pi,\bar K$ | Signal-to-noise ratio, scaled predicted variance, and their steady-state values in the local level model |
+| $J_\tau$ | Smoother gain mapping later information back to state $\alpha_\tau$ |
+| $\tilde v_\tau$ | Standardized innovation used for model diagnostics |
+
+: Notation used throughout Session 1. {#tbl-notation}
+
+### Asynchronous Release Schedules and the Ragged Edge
+
+Series are released on different schedules. On a given date, one monthly series
+may be available through June, another through July, and weekly claims through
+the previous Saturday. The lower-right corner of a data matrix is consequently
+incomplete. This is the **ragged edge** [@banbura2011nowcasting].
+@fig-raggededge shows the resulting staircase in one data vintage.
+
+::: {#fig-raggededge}
+::: {.content-visible when-format="html"}
+![](/sessions/01-state-space-kalman/figures/fig-raggededge.svg){fig-alt="Grid of weekly data availability; the right-hand edge descends as a staircase."}
+:::
+::: {.content-visible unless-format="html"}
+![](/sessions/01-state-space-kalman/figures/fig-raggededge.pdf)
+:::
+[The ragged edge]{.smallcaps}. The figure shows one vintage. Rows are ordered by publication lag, so their last available observations do not line up. GDP for the current quarter is still missing.
+:::
+
+Three separate difficulties are visible here. The indicators have different
+frequencies, their latest observations arrive at different times, and their
+published histories can be revised. A statistical model can handle the first
+two once the vintage has been assembled correctly. It cannot recover release
+dates that were lost during data collection.
+
+## Scalar Kalman Updates in the Local Level Model {#sec-locallevel}
+
+### State Variation Versus Measurement Error
+
+Before using a panel of indicators, consider one latent measure of current
+activity, $\alpha_\tau$, observed through one noisy indicator, $y_\tau$:
+
+$$
+\begin{aligned}
+\alpha_{\tau+1} &= \alpha_\tau+\eta_\tau,
+& \eta_\tau&\sim\mathcal N(0,Q),\\
+y_\tau &= \alpha_\tau+\varepsilon_\tau,
+& \varepsilon_\tau&\sim\mathcal N(0,H).
+\end{aligned}
+$$ {#eq-locallevel}
+
+This is the **local level model**. The state follows a random walk. Its shock
+$\eta_\tau$ allows economic conditions to change between periods. The
+measurement error $\varepsilon_\tau$ represents the part of the indicator that
+does not measure aggregate activity: sampling error, sector-specific movements,
+and other idiosyncratic variation.
+
+The distinction between $Q$ and $H$ is central:
+
+- A large $Q$ says the underlying economy can change quickly.
+- A large $H$ says the indicator is a noisy reading of that economy.
+
+Both make observations volatile, but they imply different responses. If $Q$
+is large, recent data deserve more weight because the state may have moved. If
+$H$ is large, any single observation deserves less weight because much of its
+movement may be measurement noise.
+
+### Numerical Example: State Update After an Indicator Release {#sec-release}
+
+Return to the release morning. To keep the units interpretable, suppose the
+indicator has already been transformed into annualized GDP-growth units. Just
+before the release, the model's distribution for current activity is
+
+$$
+\alpha\mid\Omega_{r^-}\sim\mathcal N(a,P),
+\qquad a=2.0,\quad P=0.25.
+$$
+
+This scaling is only for the hand calculation. In an empirical model, the
+measurement loading $Z$ maps an indicator in its own units into the units of the
+state.
+
+The prior mean is 2.0 percent, and its standard deviation is
+$\sqrt{0.25}=0.5$ percentage points. The new indicator reads $y=1.2$. Its
+measurement-error variance is $H=0.75$.
+
+The calculation has three parts. First compute the **innovation**, the observed
+release minus the model's expectation:
+
+$$
+v=y-a=1.2-2.0=-0.8.
+$$ {#eq-scalar-innovation}
+
+Next compute the innovation variance and the scalar Kalman gain:
+
+$$
+F=P+H=1.00,
+\qquad
+K=\frac{P}{P+H}=0.25.
+$$ {#eq-scalar-gain}
+
+Finally update the state estimate and its variance:
+
+$$
+\begin{aligned}
+a^+ &= a+Kv=2.0+0.25(-0.8)=1.8,\\
+P^+ &= (1-K)P=0.75(0.25)=0.1875.
+\end{aligned}
+$$ {#eq-scalar-update}
+
+The indicator came in 0.8 percentage points below expectation. The model passes
+one quarter of that surprise into the state estimate, so the nowcast falls by
+0.2 percentage points. The posterior standard deviation falls from 0.50 to
+$\sqrt{0.1875}\approx0.43$ because the release provided information.
+
+This example is intentionally small, but it contains the three quantities that
+will recur throughout the course. @tbl-release-update collects their numerical
+values and interpretations.
+
+| Quantity | Question it answers | Value in the example |
+|---|---|---:|
+| Innovation $v$ | How different was the release from the model's expectation? | −0.8 |
+| Innovation variance $F$ | How uncertain was that surprise expected to be? | 1.00 |
+| Gain $K$ | How much of the surprise should revise the state? | 0.25 |
+
+: The three objects in a Kalman update. {#tbl-release-update}
+
+Two qualifications prevent common misreadings. First, $K$ is a weight on the
+**surprise**, not on the level of the released number. Second, a release equal
+to its expectation has $v=0$, so it does not move the point estimate, but it
+can still reduce uncertainty. Learning that an expected value actually occurred
+is information.
+
+### State Prediction and Variance Growth Between Releases
+
+After the update, the state moves to the next reference period according to
+@eq-locallevel. Conditional on current information,
+
+$$
+a_{\tau+1\mid\tau}=a_{\tau\mid\tau},
+\qquad
+P_{\tau+1\mid\tau}=P_{\tau\mid\tau}+Q.
+$$ {#eq-local-predict}
+
+The mean remains unchanged because the random-walk shock has mean zero. The
+variance increases by $Q$ because the next state can move before it is
+observed. Prediction and updating therefore have different effects: prediction
+adds uncertainty about state evolution; an informative observation removes
+some uncertainty.
+
+For a fixed target date, the mere passage of calendar time does not reveal new
+information. Suppose no data arrive between Monday and Tuesday. Monday's
+forecast distribution for a Friday target already allowed for the state shocks
+that might occur before Friday. Advancing the model one day increases the
+current-state variance and shortens the remaining horizon by one step; those
+effects offset. The target distribution changes when the information set
+changes, not because the clock moved.
+
+### The Signal-to-Noise Ratio and the Steady-State Kalman Gain {#sec-steadystate}
+
+In the local level model, the signal-to-noise ratio is
+
+$$
+q=\frac{Q}{H}.
+$$
+
+Large $q$ means that changes in the state are large relative to measurement
+noise. Small $q$ means that observations are noisy relative to the pace at
+which the state moves. Writing the predicted variance as
+$\pi_\tau=P_{\tau\mid\tau-1}/H$, its recursion is
+
+$$
+\pi_{\tau+1}=\frac{\pi_\tau}{\pi_\tau+1}+q.
+$$
+
+It converges to the positive solution of
+$\bar\pi^2-q\bar\pi-q=0$:
+
+$$
+\bar\pi=\frac{q+\sqrt{q^2+4q}}{2},
+\qquad
+\bar K=\frac{\bar\pi}{\bar\pi+1}.
+$$ {#eq-steady}
+
+When $q$ is large, $\bar K$ is near one and the estimate responds strongly
+to new observations. When $q$ is small, the filter averages across more
+observations. These statements are exact for the scalar local level model. In a
+multivariate system, gains can be positive or negative and depend on the full
+covariance structure, so it is safer to interpret them one release and one
+target at a time.
+
+@fig-steady-gain plots the steady-state gain against $q$. The four marked
+values correspond to Exercise 4.
+
+::: {#fig-steady-gain}
+::: {.content-visible when-format="html"}
+![](/sessions/01-state-space-kalman/figures/fig-steady-gain.svg){fig-alt="Steady-state Kalman gain against the signal-to-noise ratio on a log scale."}
+:::
+::: {.content-visible unless-format="html"}
+![](/sessions/01-state-space-kalman/figures/fig-steady-gain.pdf)
+:::
+[Signal, noise, and the steady-state gain]{.smallcaps}. A larger $Q/H$ gives new observations more influence. The marked values correspond to Exercise 4.
+:::
+
+### Missing Observations: Prediction Without a Measurement Update {#sec-outage}
+
+If $y_\tau$ is missing, there is no innovation to compute. The update is
+skipped, and the model carries its predicted distribution forward. In the local
+level model, each missing period adds another $Q$ to the state variance.
+
+@fig-outage shows the consequences of a run of missing observations: the point
+estimate remains at its last updated value, uncertainty grows, and the first
+observation after the gap receives a larger gain.
+
+::: {#fig-outage}
+::: {.content-visible when-format="html"}
+![](/sessions/01-state-space-kalman/figures/fig-outage.svg){fig-alt="Local level filter through a data outage: the estimate holds flat and the band widens, and the gain spikes when data returns."}
+:::
+::: {.content-visible unless-format="html"}
+![](/sessions/01-state-space-kalman/figures/fig-outage.pdf)
+:::
+[A local level model during a data outage]{.smallcaps}. Observations are withheld in the shaded interval. The state estimate stays at its last value while uncertainty grows. Once observations resume, the first update receives more weight because the prior is less precise.
+:::
+
+The outage is a useful introduction to missing data, but it is not yet a full
+ragged edge. A real panel contains many series, and a release may describe a
+period earlier than the date on which it arrives. We now generalize the model
+while keeping those two clocks separate.
+
+## Linear Gaussian State-Space Models {#sec-ssm}
+
+### State and Measurement Equations: Matrices and Assumptions {#sec-form}
+
+A linear Gaussian state space model has two equations. The **state equation**
+describes how an $m\times1$ latent state vector evolves across reference
+periods:
+
+$$
+\alpha_{\tau+1}=T\alpha_\tau+R\eta_\tau,
+\qquad \eta_\tau\sim\mathcal N(0,Q).
+$$ {#eq-state}
+
+The **measurement equation** links a $p\times1$ observation vector to the
+state:
+
+$$
+y_\tau=Z\alpha_\tau+\varepsilon_\tau,
+\qquad \varepsilon_\tau\sim\mathcal N(0,H).
+$$ {#eq-meas}
+
+Here $T$ governs state dynamics, $R$ loads shocks into the state, and $Z$
+maps the state into observed series. The covariance matrices $Q$ and $H$
+describe state and measurement noise. Intercepts and deterministic regressors
+can be added to either equation; we omit them to keep the filtering notation
+readable. Any system matrix may also vary with $\tau$.
+
+The assumptions used in this session are:
+
+::: {.assumptions}
+**A1 (State noise).** The sequence $\{\eta_\tau\}$ is independent over time.
+
+**A2 (Measurement noise).** The sequence $\{\varepsilon_\tau\}$ is independent
+over time.
+
+**A3 (Independence).** State shocks, measurement errors, and the initial state
+are mutually independent at all leads and lags.
+
+**A4 (Initial state).**
+$\alpha_1\sim\mathcal N(a_{1\mid0},P_{1\mid0})$.
+:::
+
+The normality assumption makes the conditional distributions Gaussian. The
+same recursions remain best linear predictors under weaker distributional
+assumptions, but their interpretation as the full conditional distribution then
+requires care.
+
+@fig-ssm-graph displays the dependence structure implied by the two equations
+and assumption A3.
+
+::: {#fig-ssm-graph}
+::: {.content-visible when-format="html"}
+![](/sessions/01-state-space-kalman/figures/fig-ssm-graph.svg){fig-alt="Directed graph of the state space model with state shocks and measurement noise."}
+:::
+::: {.content-visible unless-format="html"}
+![](/sessions/01-state-space-kalman/figures/fig-ssm-graph.pdf)
+:::
+[The state space model]{.smallcaps}. The transition matrix $T$ carries the state from one reference period to the next. The measurement matrix $Z$ connects each state to observations from that period. The crossed orange path marks assumption A3: no arrow connects a state shock to a measurement error.
+:::
+
+Within a single data vintage $r$, arrange the observations by reference
+period and write
+
+$$
+Y_s^{(r)}=\{y_1^{(r)},\ldots,y_s^{(r)}\}.
+$$
+
+The filtered mean and covariance are
+
+$$
+a_{\tau\mid s}^{(r)}
+=\mathbb E[\alpha_\tau\mid Y_s^{(r)}],
+\qquad
+P_{\tau\mid s}^{(r)}
+=\operatorname{Var}(\alpha_\tau\mid Y_s^{(r)}).
+$$ {#eq-conditional-moments}
+
+The vintage superscript is essential when comparing release dates. During one
+filter pass it clutters every expression, so the derivation below suppresses it.
+The time subscripts then refer only to economic reference periods.
+
+### State Vectors for Autoregressive Lags and Model Components
+
+The local level model uses one state. Larger states allow the model to remember
+lags, separate trends from cycles, and combine several common forces.
+
+An AR($p$) process provides a simple example. Stack the current value and its
+lags,
+$\alpha_\tau=(y_\tau,y_{\tau-1},\ldots,y_{\tau-p+1})'$, and use
+
+$$
+T=\begin{pmatrix}
+\phi_1&\phi_2&\cdots&\phi_p\\
+1&0&\cdots&0\\
+&\ddots&\ddots&\vdots\\
+0&\cdots&1&0
+\end{pmatrix},
+\quad
+R=\begin{pmatrix}1\\0\\\vdots\\0\end{pmatrix},
+\quad
+Z=(1,0,\ldots,0).
+$$
+
+The first row of $T$ contains the forecasting equation. The rows underneath
+move each lag down one position. This companion form is the standard way to put
+finite-order dynamics into a first-order state equation.
+
+The same notation will return in later sessions. @tbl-model-preview identifies
+the state components used by several models in the course.
+
+| Model | What the state contains | Where it returns |
+|---|---|---|
+| Local level | an underlying level | this session |
+| Dynamic factor model | common factors and their lags | Session 2 |
+| Trend and seasonal model | level, slope, and seasonal states | Session 3 |
+| Time-varying regression | coefficients that change over time | later nonlinear and instability work |
+
+: The state vector is chosen to retain the information needed for the next prediction. {#tbl-model-preview}
+
+Session 2 addresses the main modeling question omitted today: when dozens of
+series measure activity, how should $Z$, the factor dynamics, and the noise
+covariances be estimated? For this session, take the system matrices as known
+while learning what the filter does with them.
+
+## The Multivariate Kalman Filter {#sec-filter}
+
+### Gaussian Derivation of the Kalman Update {#sec-lemma}
+
+The update in @eq-scalar-update is an application of one conditional-normal
+formula.
+
+::: {#lem-gaussian .lemma name="Gaussian conditioning and linear projection"}
+If
+
+$$
+\begin{pmatrix}x\\y\end{pmatrix}
+\sim\mathcal N\!\left(
+\begin{pmatrix}\mu_x\\\mu_y\end{pmatrix},
+\begin{pmatrix}
+\Sigma_{xx}&\Sigma_{xy}\\
+\Sigma_{yx}&\Sigma_{yy}
+\end{pmatrix}
+\right),
+$$
+
+with $\Sigma_{yy}$ invertible, then
+
+$$
+x\mid y\sim\mathcal N\!\left(
+\mu_x+\Sigma_{xy}\Sigma_{yy}^{-1}(y-\mu_y),
+\ \Sigma_{xx}-\Sigma_{xy}\Sigma_{yy}^{-1}\Sigma_{yx}
+\right).
+$$
+:::
+
+The conditional mean has a familiar structure: prior mean plus a coefficient
+times a surprise. The conditional variance subtracts the part of uncertainty
+resolved by observing $y$. It depends on the covariance structure, not on
+whether the realized observation happens to be high or low.
+
+### Matrix Prediction and Measurement-Update Equations {#sec-derivation}
+
+Suppose the current filtered distribution is
+
+$$
+\alpha_\tau\mid Y_\tau
+\sim\mathcal N(a_{\tau\mid\tau},P_{\tau\mid\tau}).
+$$
+
+The **prediction step** applies the state equation:
+
+$$
+\begin{aligned}
+a_{\tau+1\mid\tau}&=T a_{\tau\mid\tau},\\
+P_{\tau+1\mid\tau}&=T P_{\tau\mid\tau}T'+RQR'.
+\end{aligned}
+$$ {#eq-predict}
+
+The state mean follows the model's dynamics. The covariance is propagated
+through $T$, then enlarged by uncertainty about the new state shock.
+
+Before observing $y_{\tau+1}$, the joint conditional distribution of state
+and observation is
+
+$$
+\begin{pmatrix}\alpha_{\tau+1}\\y_{\tau+1}\end{pmatrix}\Bigm|Y_\tau
+\sim\mathcal N\!\left(
+\begin{pmatrix}
+a_{\tau+1\mid\tau}\\
+Za_{\tau+1\mid\tau}
+\end{pmatrix},
+\begin{pmatrix}
+P_{\tau+1\mid\tau}&P_{\tau+1\mid\tau}Z'\\
+ZP_{\tau+1\mid\tau}&ZP_{\tau+1\mid\tau}Z'+H
+\end{pmatrix}
+\right).
+$$
+
+The four covariance blocks follow from the two model equations. The state has
+predicted covariance $P_{\tau+1\mid\tau}$. The observation has covariance
+$ZP_{\tau+1\mid\tau}Z'+H$: uncertainty about the state is carried through $Z$,
+and measurement noise adds $H$. The cross-covariance is
+$P_{\tau+1\mid\tau}Z'$ because A3 makes the measurement error independent of
+the state.
+
+Define the innovation and its covariance:
+
+$$
+v_{\tau+1}=y_{\tau+1}-Za_{\tau+1\mid\tau},
+\qquad
+F_{\tau+1}=ZP_{\tau+1\mid\tau}Z'+H.
+$$ {#eq-innovation}
+
+Applying @lem-gaussian gives the Kalman gain and the **update step**:
+
+$$
+\begin{aligned}
+K_{\tau+1}&=P_{\tau+1\mid\tau}Z'F_{\tau+1}^{-1},\\
+a_{\tau+1\mid\tau+1}
+&=a_{\tau+1\mid\tau}+K_{\tau+1}v_{\tau+1},\\
+P_{\tau+1\mid\tau+1}
+&=(I-K_{\tau+1}Z)P_{\tau+1\mid\tau}.
+\end{aligned}
+$$ {#eq-update}
+
+These are the scalar formulas from @sec-release with matrices in place of
+numbers. The gain is now an $m\times p$ matrix. Its $j$th column tells us
+how a surprise in observation $j$ revises each component of the state, after
+accounting for the covariance among all observations in that update.
+
+The innovation has conditional mean zero and covariance $F_{\tau+1}$. Under
+the stated Gaussian assumptions, innovations from different reference periods
+are independent. Serial correlation in fitted innovations is therefore evidence
+that the model has omitted predictable structure.
+
+### Kalman Filtering with Partially Observed Data {#sec-algorithm}
+
+::: {.callout-note appearance="simple" icon=false}
+## Algorithm 1. Kalman filter for one vintage
+
+Start from $a_{1\mid0}$ and $P_{1\mid0}$. For
+$\tau=1,\ldots,n$:
+
+1. Form the innovation $v_\tau$, innovation covariance $F_\tau$, and gain
+   $K_\tau$ using the observations available for reference period $\tau$.
+2. Update $a_{\tau\mid\tau}$ and $P_{\tau\mid\tau}$. If no observation is
+   available for that period, retain the predicted mean and covariance.
+3. Predict $a_{\tau+1\mid\tau}$ and $P_{\tau+1\mid\tau}$.
+
+Store the predicted moments and innovations. They are used later for the
+likelihood, diagnostics, and smoother.
+:::
+
+### Two-Period Numerical Unit Test for the Local Level Model
+
+Consider the local level model with $Q=0.1024$, $H=1$,
+$a_{1\mid0}=0$, and $P_{1\mid0}=10$. Let the first two observations be
+$y_1=2.4$ and $y_2=1.9$.
+
+@tbl-byhand applies the filter twice and records every intermediate quantity.
+
+| Quantity | $\tau=1$ | $\tau=2$ |
+|---|---:|---:|
+| $v_\tau=y_\tau-a_{\tau\mid\tau-1}$ | 2.400 | −0.282 |
+| $F_\tau=P_{\tau\mid\tau-1}+H$ | 11.000 | 2.011 |
+| $K_\tau=P_{\tau\mid\tau-1}/F_\tau$ | 0.909 | 0.503 |
+| $a_{\tau\mid\tau}$ | 2.182 | 2.040 |
+| $P_{\tau\mid\tau}$ | 0.909 | 0.503 |
+| $P_{\tau+1\mid\tau}=P_{\tau\mid\tau}+Q$ | 1.011 | 0.605 |
+
+: Two local level filter updates. The rounded value $2.182$ is used in the second innovation. {#tbl-byhand}
+
+The large first gain reflects the diffuse starting variance. After the first
+observation, the state is much more precisely estimated, so the second release
+receives less weight. This table is a useful unit test for any first
+implementation of the filter.
+
+### Initialization and Numerically Stable Covariance Updates {#sec-init}
+
+The recursion needs an initial mean and covariance.
+
+For a stationary state, a common choice is its unconditional mean and
+covariance. After demeaning, $a_{1\mid0}=0$, and the covariance solves the
+discrete Lyapunov equation
+
+$$
+P_{1\mid0}=TP_{1\mid0}T'+RQR'.
+$$
+
+For a nonstationary state such as a random walk, no unconditional covariance
+exists. A diffuse initialization represents weak prior information. Exact
+diffuse methods handle the limiting case analytically; a large finite variance
+is a convenient approximation but should be checked for numerical sensitivity
+[@durbin2012time, ch. 5]. Early diffuse periods require special treatment in
+the likelihood and should usually be omitted from residual diagnostics.
+
+Three implementation practices are worth adopting from the beginning:
+
+1. Solve linear systems involving $F_\tau$; do not form its inverse in code.
+2. Restore covariance symmetry after an update by replacing $P$ with
+   $(P+P')/2$ when round-off error is visible.
+3. Use the Joseph covariance update when numerical precision is a concern:
+
+$$
+P_{\tau\mid\tau}
+=(I-K_\tau Z_\tau)P_{\tau\mid\tau-1}(I-K_\tau Z_\tau)'
++K_\tau H_\tau K_\tau'.
+$$ {#eq-joseph}
+
+With the optimal gain, @eq-joseph is algebraically equivalent to the shorter
+covariance update. Its sum-of-quadratic-forms representation is more resistant
+to a computed covariance becoming indefinite.
+
+## GDP Nowcasts from Real-Time Data Vintages {#sec-realtime}
+
+### Observed-Row Selection for a Data Vintage {#sec-missing}
+
+Fix a release date $r$. Suppose only some components of $y_\tau^{(r)}$ are
+available. Let $W_\tau^{(r)}$ select those components.
+
+For example, if a three-series vector contains observations for series 1 and 3
+but not series 2, then
+
+$$
+W_\tau^{(r)}
+=\begin{pmatrix}1&0&0\\0&0&1\end{pmatrix}.
+$$
+
+The measurement equation used in that vintage is
+
+$$
+y_\tau^{obs,(r)}
+=W_\tau^{(r)}Z\alpha_\tau+W_\tau^{(r)}\varepsilon_\tau,
+$$
+
+with
+
+$$
+Z_\tau^{(r)}=W_\tau^{(r)}Z,
+\qquad
+H_\tau^{(r)}=W_\tau^{(r)}H(W_\tau^{(r)})'.
+$$ {#eq-selection}
+
+Algorithm 1 then uses only the observed rows. If a period contains no observed
+series, it receives a prediction step but no update.
+
+This is computationally convenient, but it does not make the data problem
+trivial. The selection matrix must be built from an accurate release calendar.
+A value removed after looking at its magnitude is also not automatically an
+innocent missing observation; that decision can introduce selection. Outliers
+may instead require an intervention variable, a heavy-tailed error model, or a
+documented rule fixed before evaluation.
+
+When a new vintage arrives, it can fill a cell at the ragged edge or revise an
+older cell. The simplest reliable production procedure is to rebuild the vintage
+matrix and rerun the filter with fixed parameters. More specialized algorithms
+can update old observations without a full pass, but they must preserve the
+same reference-period and release-date logic.
+
+### Monthly-to-Quarterly GDP Aggregation {#sec-mm}
+
+Suppose the model runs at monthly frequency, and $g_\tau$ is latent monthly
+log GDP growth. Quarterly GDP is a flow: the quarterly level is the sum of the
+three monthly levels. A log-linear approximation implies
+
+$$
+y_\tau^Q
+=\tfrac13g_\tau+\tfrac23g_{\tau-1}+g_{\tau-2}
++\tfrac23g_{\tau-3}+\tfrac13g_{\tau-4},
+$$ {#eq-mm}
+
+where $y_\tau^Q$ is quarter-on-quarter log growth assigned to the final month
+of the quarter [@mariano2003coincident]. If the published target is expressed
+at a seasonally adjusted annual rate, the model and target must be put in
+consistent units before estimation or reporting.
+
+@fig-mm-weights displays the five aggregation weights and the tent shape they
+form across monthly growth rates.
+
+::: {#fig-mm-weights}
+::: {.content-visible when-format="html"}
+![](/sessions/01-state-space-kalman/figures/fig-mm-weights.svg){fig-alt="Stem plot of the aggregation weights, forming a tent peaking at the middle month."}
+:::
+::: {.content-visible unless-format="html"}
+![](/sessions/01-state-space-kalman/figures/fig-mm-weights.pdf)
+:::
+[Monthly growth contributions to quarterly GDP growth]{.smallcaps}. The middle monthly growth rate affects more terms in the comparison of adjacent quarterly averages, producing the five tent-shaped weights.
+:::
+
+To implement @eq-mm, include $g_\tau$ and four lags in the state and give GDP
+the measurement row
+
+$$
+Z_Q=(\tfrac13,\tfrac23,1,\tfrac23,\tfrac13).
+$$
+
+That row exists only for quarter-ending reference months. Even then, its value
+remains missing in vintage $r$ until the GDP release date. This is where the
+two clocks matter: the observation is modeled at the quarter's reference date
+but becomes available later.
+
+The same aggregation rule does not apply to every series. Flows may be summed
+or averaged over a period; stocks are often measured at a point in time; rates
+and indexes require definitions appropriate to the series. Mixed-frequency
+modeling begins with those economic choices, not with a generic interpolation
+rule.
+
+### GDP Point Nowcast and Conditional Variance {#sec-produce}
+
+Let $T(Q)$ denote the final monthly reference period needed to construct
+quarter $Q$. At vintage $r$, filter the available data through the latest
+reference period and predict the state to $T(Q)$ when necessary:
+
+$$
+\begin{aligned}
+a_{s+1\mid r}&=Ta_{s\mid r},\\
+P_{s+1\mid r}&=TP_{s\mid r}T'+RQR'.
+\end{aligned}
+$$ {#eq-multistep}
+
+The notation $s\mid r$ here emphasizes that the state is dated by reference
+period while the conditioning information is dated by vintage. The GDP nowcast
+and its model-implied conditional variance are
+
+$$
+\begin{aligned}
+\hat y_{Q\mid r}&=Z_Qa_{T(Q)\mid r},\\
+\operatorname{Var}(y_Q\mid\Omega_r)
+&=Z_QP_{T(Q)\mid r}Z_Q'+H_Q.
+\end{aligned}
+$$ {#eq-produce}
+
+As releases enter $\Omega_r$, the point estimate changes when their innovations
+are nonzero. Under a fixed linear Gaussian model with known parameters, adding
+observations weakly reduces the conditional variance. Calendar time without new
+information does not by itself narrow the band.
+
+The variance in @eq-produce is conditional on the chosen model and its
+parameters. A published interval based on estimated parameters usually omits
+some parameter uncertainty. Bootstrap or Bayesian procedures can incorporate
+that additional source of uncertainty, at extra computational cost.
+
+## Release News and Nowcast Revisions {#sec-news}
+
+Let $\Omega_{old}$ be the information set before a release and
+$\Omega_{new}$ the information set afterward. Let $v$ collect the innovations
+in the new or revised observations, computed using the old vintage. For a target
+$y^*$, Gaussian conditioning gives
+
+$$
+\mathbb E[y^*\mid\Omega_{new}]
+-\mathbb E[y^*\mid\Omega_{old}]
+=\operatorname{Cov}(y^*,v\mid\Omega_{old})
+\operatorname{Var}(v\mid\Omega_{old})^{-1}v.
+$$ {#eq-news}
+
+Write the row vector before $v$ as $w'$. Then
+
+$$
+\Delta\text{ nowcast}=\sum_i w_i v_i.
+$$ {#eq-news-additive}
+
+Each contribution has two parts:
+
+- $v_i$, the difference between a release and the model's expectation for
+  that release;
+- $w_i$, the way that surprise maps into the target after accounting for its
+  precision and its covariance with the other releases.
+
+In the scalar release from @sec-release, $v=-0.8$, $w=K=0.25$, and the
+nowcast contribution is $-0.2$. The news decomposition is therefore not an
+additional model. It records the same update in target units.
+
+If several observations arrive together, their joint covariance belongs in the
+calculation. Processing them one at a time can assign different intermediate
+contributions depending on order, even though the final update agrees when the
+model is linear and the arithmetic is exact. A joint block produces a common
+simultaneous attribution.
+
+The model's expectation is not necessarily the survey consensus quoted in a
+news report. A release can surprise market economists and still be close to the
+model's forecast, or the reverse. A nowcast commentary should say which
+expectation defines its surprise.
+
+The decomposition is exact conditional on a fixed linear model and fixed
+parameters. If the model is re-estimated between vintages, part of the nowcast
+change comes from new parameter estimates. A complete production report should
+show that component separately rather than assigning it to the data releases.
+
+## Likelihood Estimation and Innovation Diagnostics {#sec-estimation}
+
+### Prediction-Error Likelihood for State-Space Parameters {#sec-likelihood}
+
+So far, $T,Z,Q,H$ have been treated as known. In an empirical model they
+contain unknown parameters $\theta$. The filter provides a convenient
+likelihood because it computes the conditional distribution of each observation
+given earlier observations.
+
+By the chain rule,
+
+$$
+p(y_1,\ldots,y_n\mid\theta)
+=\prod_{\tau=1}^n p(y_\tau\mid Y_{\tau-1},\theta).
+$$
+
+For observed rows at period $\tau$, the conditional mean is
+$Z_\tau a_{\tau\mid\tau-1}$, the error is $v_\tau$, and its covariance is
+$F_\tau$. The Gaussian log-likelihood is
+
+$$
+\log L(\theta)
+=-\frac12\sum_{\tau=1}^n
+\left[p_\tau\log(2\pi)+\log|F_\tau|
++v_\tau'F_\tau^{-1}v_\tau\right],
+$$ {#eq-likelihood}
+
+where $p_\tau$ is the number of observed rows. A numerical optimizer can
+maximize this expression. Parameters with sign restrictions should be
+transformed during optimization; for example, optimizing a log standard
+deviation guarantees a positive standard deviation.
+
+Large dynamic factor models require additional identification restrictions and
+often use two-step or EM estimators. Those belong in Session 2, after the factor
+model and its normalizations have been introduced. For now, the important point
+is that the innovations serve two roles: they update the state and evaluate how
+well a proposed parameter vector predicts the data.
+
+### Innovation Diagnostics for Bias, Scale, Dependence, and Stability {#sec-diagnostics}
+
+Under a correctly specified model, innovations have conditional mean zero and
+covariance $F_\tau$. A convenient standardized residual is obtained from a
+matrix square root such as the Cholesky factor. If
+$F_\tau=L_\tau L_\tau'$, define
+
+$$
+\tilde v_\tau=L_\tau^{-1}v_\tau.
+$$ {#eq-standardized}
+
+For a correctly specified linear Gaussian model, the available components of
+$\tilde v_\tau$ should behave like independent standard normal draws. Useful
+checks include:
+
+- **Centering.** A nonzero mean indicates a systematic prediction bias.
+- **Scale.** An average squared residual far from one indicates
+  miscalibration, but it does not identify a unique parameter at fault. The
+  problem may involve $H$, $Q$, omitted dynamics, outliers, or instability.
+- **Serial dependence.** Autocorrelation in residuals indicates remaining
+  predictable structure. Autocorrelation in squared residuals suggests changing
+  volatility.
+- **Distributional shape.** A QQ plot reveals whether a few episodes, such as
+  recessions or shutdowns, dominate departures from normality.
+- **Stability.** Residual plots by date can show a model that fit one period but
+  not another.
+
+With a ragged panel, residual dimension varies by period. Diagnostics must use
+the observations that were actually present, and early diffuse periods should
+be treated separately. Rejecting a diagnostic does not by itself prescribe the
+fix; it tells us what kind of model feature to investigate.
+
+## Filtered and Smoothed State Estimates {#sec-smoothing}
+
+The filter respects the information available at each reference period within a
+vintage. A **smoothed** estimate asks a different question: using the entire
+vintage $Y_n$, what do we infer about an earlier state?
+
+Starting from the last filtered state, the Rauch--Tung--Striebel smoother runs
+backward. Conditional on $Y_\tau$, the state equation implies
+
+$$
+\begin{aligned}
+\operatorname{Cov}(\alpha_\tau,\alpha_{\tau+1}\mid Y_\tau)
+&=P_{\tau\mid\tau}T',\\
+\operatorname{Var}(\alpha_{\tau+1}\mid Y_\tau)
+&=P_{\tau+1\mid\tau}.
+\end{aligned}
+$$
+
+The conditional regression coefficient of $\alpha_\tau$ on
+$\alpha_{\tau+1}$ is therefore covariance times inverse variance,
+
+$$
+J_\tau=P_{\tau\mid\tau}T'P_{\tau+1\mid\tau}^{-1}.
+$$
+
+This has the same covariance-over-variance form as the Kalman gain. Applying
+@lem-gaussian to $\alpha_\tau$ and $\alpha_{\tau+1}$, then averaging over what
+the full vintage $Y_n$ tells us about $\alpha_{\tau+1}$, gives the backward
+recursions
+
+$$
+\begin{aligned}
+a_{\tau\mid n}
+&=a_{\tau\mid\tau}
++J_\tau(a_{\tau+1\mid n}-a_{\tau+1\mid\tau}),\\
+P_{\tau\mid n}
+&=P_{\tau\mid\tau}
++J_\tau(P_{\tau+1\mid n}-P_{\tau+1\mid\tau})J_\tau'.
+\end{aligned}
+$$ {#eq-smoother}
+
+The difference $a_{\tau+1\mid n}-a_{\tau+1\mid\tau}$ is what later
+observations taught the model about the next state. The smoother gain $J_\tau$
+maps that information back to period $\tau$.
+
+@fig-filter-smoother compares the filtered and smoothed paths and their
+conditional standard deviations.
+
+::: {#fig-filter-smoother}
+::: {.content-visible when-format="html"}
+![](/sessions/01-state-space-kalman/figures/fig-filter-smoother.svg){fig-alt="Filtered and smoothed paths with uncertainty bands, and their standard deviations."}
+:::
+::: {.content-visible unless-format="html"}
+![](/sessions/01-state-space-kalman/figures/fig-filter-smoother.pdf)
+:::
+[Filtered and smoothed estimates]{.smallcaps}. The filtered path uses observations only through each date. The smoothed path uses the full simulated sample. Where later states are informative about earlier ones, the smoothed band is narrower.
+:::
+
+Filtered estimates are the appropriate objects for reconstructing what could
+have been known in real time. Smoothed estimates are useful for historical
+description and for parameter-estimation procedures such as EM. Smoothing
+cannot increase conditional variance, although it may leave it unchanged when
+future observations contain no information about a particular earlier state.
+
+## Real-Time Backtesting with GDP Vintages {#sec-evaluation}
+
+A credible backtest replays the information flow. Choose a sequence of forecast
+origins $r$. At each origin:
+
+1. build the vintage containing only values available by $r$;
+2. apply transformations using information available by $r$;
+3. estimate or fix parameters according to a rule chosen in advance;
+4. produce and store the nowcast and its uncertainty; and
+5. record the horizon relative to the target's release date.
+
+This produces an accuracy profile by horizon, not just one error statistic. A
+model may be useful early in the quarter and add little near the GDP release, or
+the reverse.
+
+Three choices should be documented.
+
+**Evaluation target.** First-release GDP measures accuracy for predicting the
+number initially published. A fixed later vintage measures accuracy relative to
+a more mature estimate of activity. Reporting both makes the distinction
+visible.
+
+**Loss function.** The conditional mean minimizes expected squared error, which
+motivates root mean squared error. Mean absolute error is less sensitive to a
+small number of extreme quarters. If rankings change across losses, report which
+episodes drive the difference.
+
+**Benchmark.** Useful baselines include the historical mean, a small
+autoregression in quarterly GDP, survey expectations such as the Survey of
+Professional Forecasters, and model-based products such as GDPNow. Survey
+consensus and model benchmarks are different comparison classes and should be
+labeled accordingly.
+
+Forecast comparisons are uncertain because the evaluation sample often
+contains only a few dozen quarters. A Diebold--Mariano test can be informative,
+but its assumptions, the overlap of forecast errors, model nesting, and small
+sample size all matter. An estimated difference in RMSE should not be presented
+as a stable ranking without an uncertainty assessment.
+
+### The 2008Q4 Target: First Release Versus Later Vintage
+
+The revisions to 2008Q4 GDP illustrate why the scoring target must be named.
+BEA reported a 3.8 percent decline in January 2009 and a 6.3 percent decline in
+March; the current BEA series reports an 8.5 percent decline
+[@bea2009advance; @bea2009final; @fred2026realdgdp].
+
+@tbl-vintages records the three estimates used in the comparison.
+
+| Vintage | U.S. real GDP growth, 2008Q4 (SAAR) |
+|---|---:|
+| Advance estimate, January 30, 2009 | −3.8% |
+| Final estimate, March 26, 2009 | −6.3% |
+| Current estimate, 2026 vintage | −8.5% |
+
+: Published estimates of the same quarter changed as source data and national-account information accumulated. {#tbl-vintages}
+
+A real-time model that predicted −4.0 percent in January 2009 used only the
+information then available. Its error is 0.2 percentage points if the target is
+the advance release and 4.5 percentage points if the target is the later
+vintage. Neither calculation changes the model's January information set. They
+measure performance against different definitions of the object to be
+predicted.
+
+## Transition to Dynamic Factor Models {#sec-summary}
+
+The release-morning calculation now has a general form:
+
+$$
+\text{revision}
+=\text{gain}\times\text{innovation}.
+$$
+
+The innovation measures what was new. The gain translates that news into a
+revision of the latent state. A measurement row then translates the state into
+the target, such as quarterly GDP. Missing observations remove rows from the
+update, while a vintage ledger determines which rows were genuinely available.
+
+The main limitation is now visible. A useful nowcast rarely relies on one
+indicator, and indicators are correlated with one another. Session 2 develops
+the dynamic factor model that extracts a small number of common movements from
+a larger panel. The Kalman recursions will not change. What changes is the model
+for the state and the way its parameters are estimated.
+
+## Exercises {.unnumbered}
+
+Exercises marked **[core]** prepare material used later in the course.
+
+::: {.exercise}
+**1. Build the two-clock ledger.** [core] For one monthly macroeconomic series,
+record the reference period, first-release date, first value, next revision
+date, and revised value. Explain which cells would appear in vintages dated one
+day before each release and one day after it. Why would storing only a single
+date create either misalignment or look-ahead bias?
+:::
+
+::: {.exercise}
+**2. Open the release.** [core, pencil] Before a release,
+$\alpha\sim\mathcal N(1.5,0.36)$. The indicator satisfies
+$y=\alpha+\varepsilon$, with $H=0.64$, and the released value is $0.5$.
+Compute $v,F,K,a^+$, and $P^+$. Explain the result in words. Repeat for a
+release equal to 1.5 and distinguish the effect on the posterior mean from the
+effect on its variance.
+:::
+
+::: {.exercise}
+**3. Reproduce the unit test.** [core, computational] Implement the local level
+filter and reproduce @tbl-byhand without hard-coding any intermediate values.
+Add assertions for both filtered means and variances. Then replace $y_2$ by a
+missing value and verify that the second update is skipped.
+:::
+
+::: {.exercise}
+**4. Signal and noise.** [core, pencil] Derive @eq-steady. Compute $\bar K$
+for $q\in\{0.01,0.1,1,10\}$. For each value, state whether variation in the
+observed series is being attributed mainly to state movement or measurement
+noise.
+:::
+
+::: {.exercise}
+**5. A ragged update.** [core, pencil] Let
+$\alpha\mid\Omega_{r^-}\sim\mathcal N(0,1)$,
+$Z=(1,2)'$, and $H=\operatorname{diag}(1,4)$. At vintage $r$, only the
+first observation is released and its value is 1. At the next vintage, the
+second observation is released with value −1. Perform the two scalar updates in
+release order. Identify the reference-period rows and the release dates
+separately.
+:::
+
+::: {.exercise}
+**6. Why time alone does not narrow a fixed-target band.** [core, pencil]
+Consider the local level model and a target $h$ periods ahead. Show that its
+variance is $P_{\tau\mid\tau}+hQ$. Advance one period with no observation and
+show that the variance for the same fixed target is unchanged.
+:::
+
+::: {.exercise}
+**7. Derive the quarterly weights.** [core, pencil] Let a quarterly flow be the
+sum of three monthly levels. Use a first-order log approximation to derive the
+weights in @eq-mm from monthly log growth rates. Explain why an end-of-quarter
+stock variable would require a different aggregation rule.
+:::
+
+::: {.exercise}
+**8. Decompose the news.** [core] Using the numbers in Exercise 2, compute the
+revision as $Kv$. Then suppose a parameter is re-estimated after the release
+and moves the reported nowcast by another 0.1 percentage point. Write a small
+revision table that separates data news from parameter re-estimation.
+:::
+
+::: {.exercise}
+**9. Evaluate 2008Q4.** [core, data] Retrieve the GDP vintages corresponding to
+the three rows of @tbl-vintages and document the retrieval dates and units. For
+a January 2009 nowcast of −4.0 percent, compute errors against the first release
+and the later vintage. State which target answers which economic question.
+:::
+
+::: {.exercise}
+**10. Further state space practice.** [extra] Put an ARMA(1,1) process in state
+space form, and verify the dimensions of $T,R,Z,Q,H$. Then derive the Joseph
+form in @eq-joseph from the shorter covariance update when $K$ is the optimal
+gain.
+:::
+
+## Further Reading {.unnumbered}
+
+- @durbin2012time, chs. 2 and 4--7, gives a systematic treatment of filtering,
+  diffuse initialization, smoothing, and likelihood evaluation.
+
+- @harvey1989forecasting develops structural time series models and their
+  economic applications.
+
+- @giannone2008nowcasting introduces the modern mixed-frequency nowcasting
+  framework used throughout this course.
+
+- @banbura2011nowcasting discusses ragged-edge data and news decompositions.
+
+- @mariano2003coincident derives the monthly-to-quarterly aggregation described
+  in @sec-mm.
+
+- @lewis2022weekly is the reading for Session 2 and the Weekly Economic Index
+  practicum.

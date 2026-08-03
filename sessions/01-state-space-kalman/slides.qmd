@@ -97,14 +97,16 @@ $$
 - Steady-state gain: $\;\bar{K} = \dfrac{\bar P}{\bar P + \sigma^2_\varepsilon}$, $\;\dfrac{\bar{P}}{\sigma_\varepsilon^2} = \dfrac{q + \sqrt{q^2+4q}}{2}$
 - High $q$ → chase the data · Low $q$ → trust the model
 
-## Now you drive {.center}
+## Work Through the Session 1 Playground
 
-**Open the playground:**
+[Open the Session 1 playground](../../interactives/kalman-playground.qmd), then
+use the five labs in order:
 
-[tylersotomayor.com → courses → Kalman filter playground](../../interactives/kalman-playground.qmd)
-
-Move $\sigma_\eta$ and $\sigma_\varepsilon$. Watch the gain converge to $\bar K$.
-Switch on the data outage and watch the ragged-edge logic happen.
+1. calculate one release update;
+2. filter through missing observations;
+3. build a real-time data vintage;
+4. aggregate monthly growth into quarterly GDP; and
+5. decompose a nowcast revision into release news.
 
 ## Next session
 

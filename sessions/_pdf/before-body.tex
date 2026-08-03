@@ -1,0 +1,14 @@
+$-- Session notes: the handbook chapter opener replaces \maketitle.
+$-- \nwopener sets the kicker, title, course line, date, optional epigraph and
+$-- the ruled contents strip; it is defined in _pdf/handbook.tex.
+$if(has-frontmatter)$
+\frontmatter
+$endif$
+$if(title)$
+\nwopener
+$if(abstract)$
+\begin{abstract}
+$abstract$
+\end{abstract}
+$endif$
+$endif$

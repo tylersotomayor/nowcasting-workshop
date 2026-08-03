@@ -1,0 +1,41 @@
+% The steady-state gain against the signal-to-noise ratio. The marked points
+% are the four values Exercise 5 asks the reader to compute.
+\documentclass[border=3pt]{standalone}
+\input{nwfig}
+\directlua{dofile("fig-steady-gain-data.lua")}
+\begin{document}
+\begin{tikzpicture}
+\begin{axis}[
+  nwaxis,
+  width=12cm, height=6.4cm,
+  xmode=log,
+  xmin=0.001, xmax=100, ymin=0, ymax=1.08,
+  xlabel={signal-to-noise ratio $q=\sigma^2_\eta/\sigma^2_\varepsilon$},
+  ylabel={steady-state gain $\bar K$},
+  xtick={0.001,0.01,0.1,1,10,100},
+  xticklabels={$10^{-3}$,$10^{-2}$,$10^{-1}$,$1$,$10$,$10^{2}$},
+  ytick={0,0.25,0.5,0.75,1},
+  legend style={at={(0.985,0.045)}, anchor=south east},
+]
+
+\addplot[nwMut, dashed, line width=0.6pt, forget plot]
+  coordinates {(0.001,1) (100,1)};
+
+\addplot[nwOrange, dashed, line width=1pt] coordinates {\nwKsqrt};
+\addlegendentry{$\sqrt{q}$, the small-$q$ approach to zero}
+
+\addplot[nwBlue, line width=1.4pt] coordinates {\nwKcurve};
+\addlegendentry{$\bar K = \bar\pi/(\bar\pi+1)$}
+
+\addplot[only marks, mark=*, mark size=2.1pt,
+         mark options={fill=nwInk, draw=nwInk}, forget plot]
+  coordinates {\nwKmarks};
+
+\node[text=nwMut, font=\footnotesize, anchor=south east]
+  at (axis cs:90,1.005) {$\bar K \to 1$: high weight on new data};
+\node[text=nwInk, font=\footnotesize, anchor=north west]
+  at (axis cs:1.35,\nwKone) {$q=1$: $\bar K=\nwKone$};
+
+\end{axis}
+\end{tikzpicture}
+\end{document}

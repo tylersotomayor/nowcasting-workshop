@@ -1,0 +1,71 @@
+% Filtering against smoothing on one simulated episode. The nested bands in the
+% top panel, and the two standard deviations in the bottom one, are the same
+% fact twice: P_{tau|n} is never larger than P_{tau|tau}, with equality at tau = n.
+\documentclass[border=3pt]{standalone}
+\input{nwfig}
+\directlua{dofile("fig-filter-smoother-data.lua")}
+\begin{document}
+\begin{tikzpicture}
+
+\begin{groupplot}[
+  group style={group size=1 by 2, vertical sep=1.05cm},
+  nwaxis,
+  width=12.4cm,
+  xmin=0, xmax=61,
+]
+
+% ————— panel 1: the two paths —————
+\nextgroupplot[
+  height=6.1cm,
+  ymin=-4.6, ymax=5.8,
+  ylabel={level},
+  ytick={-4,-2,0,2,4},
+  legend style={at={(0.015,0.03)}, anchor=south west},
+  legend columns=2,
+]
+
+\addplot[name path=fhi, draw=none, forget plot] coordinates {\nwFsFiltHi};
+\addplot[name path=flo, draw=none, forget plot] coordinates {\nwFsFiltLo};
+\addplot[nwBlue!15, forget plot] fill between[of=fhi and flo];
+
+\addplot[name path=shi, draw=none, forget plot] coordinates {\nwFsSmoothHi};
+\addplot[name path=slo, draw=none, forget plot] coordinates {\nwFsSmoothLo};
+\addplot[nwOrange!22, forget plot] fill between[of=shi and slo];
+
+\addplot[only marks, mark=*, mark size=1.15pt,
+         mark options={fill=nwInk, draw=nwInk}] coordinates {\nwFsObs};
+\addlegendentry{observations $y_\tau$}
+
+\addplot[nwMut, line width=0.9pt] coordinates {\nwFsAlpha};
+\addlegendentry{true state $\alpha_\tau$}
+
+\addplot[nwBlue, line width=1.3pt] coordinates {\nwFsFilt};
+\addlegendentry{filtered $a_{\tau\mid\tau}$}
+
+\addplot[nwOrange, line width=1.3pt] coordinates {\nwFsSmooth};
+\addlegendentry{smoothed $a_{\tau\mid n}$}
+
+% ————— panel 2: the two standard deviations —————
+\nextgroupplot[
+  height=4.5cm,
+  ymin=0, ymax=1.15,
+  xlabel={$\tau$},
+  ylabel={s.d. of the estimate},
+  ytick={0,0.25,0.5,0.75,1},
+]
+
+\addplot[nwBlue, line width=1.2pt] coordinates {\nwFsSdFilt};
+\addplot[nwOrange, line width=1.2pt] coordinates {\nwFsSdSmooth};
+
+\node[text=nwBlue,   font=\footnotesize, anchor=west] at (axis cs:31,0.72)
+  {$\sqrt{P_{\tau\mid\tau}}$};
+\node[text=nwOrange, font=\footnotesize, anchor=west] at (axis cs:31,0.30)
+  {$\sqrt{P_{\tau\mid n}}$};
+\node[text=nwMut, font=\footnotesize, anchor=east] at (axis cs:59.5,0.92)
+  {equal at $\tau=n$};
+\draw[nwMut, line width=0.5pt, -{Stealth[length=4pt,width=3pt]}]
+  (axis cs:59.6,0.86) -- (axis cs:60,0.60);
+
+\end{groupplot}
+\end{tikzpicture}
+\end{document}

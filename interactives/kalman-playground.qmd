@@ -1,74 +1,265 @@
 ---
-title: "Kalman Filter Playground"
-subtitle: "The local level model, live"
-toc: false
+title: "Session 1 Playground"
+subtitle: "Five short labs for the Kalman filter and real-time nowcasting"
+toc: true
+page-layout: full
+code-tools: false
 ---
 
-The simplest state space model: a random-walk level $\alpha_t$ observed with
-noise, $y_t = \alpha_t + \varepsilon_t$. The Kalman filter sees only the gray
-dots and must infer the orange line. **You control the two variances.** Watch
-what the optimal filter does with them — and switch on the *data outage* to see
-how the filter handles the ragged edge: uncertainty fans out while data is
-missing, then snaps shut on the first new observation.
+Work through the labs in order the first time. In each one, stop at the
+prediction before moving a control. Use the display to test that prediction,
+then explain what changed and what stayed fixed. Open the explanation only
+after you have an answer. The point is not to obtain a particular number; it is
+to understand why the model produces it.
+
+## A Single Release: Innovation, Gain, and Updated State
+
+Suppose the model's estimate of current activity has mean $a$ and variance
+$P$. A new indicator reports $y$ and has measurement-error variance $H$.
+Change the four inputs and follow the calculation from the surprise to the
+updated estimate.
+
+**Predict before using the controls.** If the release equals the prior mean,
+$y=a$, should the updated mean move? Should uncertainty remain unchanged,
+increase, or fall?
 
 ```{ojs}
 //| echo: false
-viewof sigmaEta = Inputs.range([0.05, 2], {
-  value: 0.3, step: 0.05,
-  label: "σ_η — state noise (how fast the world changes)"
+viewof releasePriorMean = Inputs.range([-2, 6], {
+  value: 2, step: 0.1,
+  label: "Prior mean a (percentage points)"
 })
-viewof sigmaEps = Inputs.range([0.05, 2], {
-  value: 0.8, step: 0.05,
-  label: "σ_ε — measurement noise (how bad the data is)"
+viewof releasePriorVariance = Inputs.range([0.05, 2], {
+  value: 0.25, step: 0.05,
+  label: "Prior variance P"
 })
-viewof seed = Inputs.range([1, 60], {
-  value: 7, step: 1,
-  label: "simulation seed"
+viewof releaseValue = Inputs.range([-2, 6], {
+  value: 1.2, step: 0.1,
+  label: "Released value y (percentage points)"
 })
-viewof outage = Inputs.toggle({
-  label: "data outage for t ∈ [90, 110) — the ragged edge",
-  value: false
+viewof releaseMeasurementVariance = Inputs.range([0.05, 2], {
+  value: 0.75, step: 0.05,
+  label: "Measurement-error variance H"
 })
 ```
 
 ```{ojs}
 //| echo: false
-sim = {
-  const N = 150;
-  const rng = mulberry32((seed * 2654435761) >>> 0);
-  const randn = gaussian(rng);
-  const data = [];
-  let alpha = 0;
-  for (let t = 0; t < N; t++) {
-    alpha += sigmaEta * randn();
-    const hidden = outage && t >= 90 && t < 110;
-    data.push({ t, alpha, y: hidden ? null : alpha + sigmaEps * randn() });
+releaseUpdate = {
+  const a = releasePriorMean;
+  const P = releasePriorVariance;
+  const y = releaseValue;
+  const H = releaseMeasurementVariance;
+  const v = y - a;
+  const F = P + H;
+  const K = P / F;
+  const aPost = a + K * v;
+  const PPost = (1 - K) * P;
+  return { a, P, y, H, v, F, K, aPost, PPost };
+}
+
+releaseTable = [
+  {
+    Quantity: "Innovation v",
+    Definition: "released value − prior mean",
+    Value: formatSigned(releaseUpdate.v, 2)
+  },
+  {
+    Quantity: "Innovation variance F",
+    Definition: "prior variance + measurement variance",
+    Value: releaseUpdate.F.toFixed(2)
+  },
+  {
+    Quantity: "Kalman gain K",
+    Definition: "prior variance ÷ innovation variance",
+    Value: releaseUpdate.K.toFixed(3)
+  },
+  {
+    Quantity: "Updated mean a⁺",
+    Definition: "prior mean + gain × innovation",
+    Value: releaseUpdate.aPost.toFixed(2)
+  },
+  {
+    Quantity: "Updated variance P⁺",
+    Definition: "(1 − gain) × prior variance",
+    Value: releaseUpdate.PPost.toFixed(3)
   }
-  // Kalman filter for the local level model
-  let a = 0, P = 25;
-  for (const d of data) {
-    const aPred = a, PPred = P + sigmaEta * sigmaEta;
-    if (d.y != null) {
-      const K = PPred / (PPred + sigmaEps * sigmaEps);
-      a = aPred + K * (d.y - aPred);
+]
+
+Inputs.table(releaseTable)
+```
+
+```{ojs}
+//| echo: false
+releaseMarkers = [
+  { label: "Prior mean a", value: releaseUpdate.a, series: "Prior mean" },
+  { label: "Released value y", value: releaseUpdate.y, series: "Release" },
+  { label: "Updated mean a⁺", value: releaseUpdate.aPost, series: "Updated mean" }
+]
+
+releaseDomain = [
+  Math.min(...releaseMarkers.map(d => d.value)) - 1,
+  Math.max(...releaseMarkers.map(d => d.value)) + 1
+]
+
+Plot.plot({
+  width: 920,
+  height: 180,
+  style: plotStyle,
+  marginLeft: 145,
+  x: {
+    label: "Annualized GDP growth (percentage points)",
+    domain: releaseDomain,
+    grid: true
+  },
+  y: { label: null, domain: releaseMarkers.map(d => d.label) },
+  color: {
+    domain: ["Prior mean", "Release", "Updated mean"],
+    range: [
+      "var(--bs-secondary-color)",
+      "var(--bs-orange)",
+      "var(--bs-link-color)"
+    ]
+  },
+  marks: [
+    Plot.ruleX([0], { stroke: "var(--bs-border-color)" }),
+    Plot.dot(releaseMarkers, {
+      x: "value", y: "label", fill: "series", r: 8
+    }),
+    Plot.text(releaseMarkers, {
+      x: "value", y: "label",
+      text: d => d.value.toFixed(2),
+      dx: 20,
+      fill: "var(--bs-body-color)"
+    })
+  ]
+})
+```
+
+```{ojs}
+//| echo: false
+md`The release is **${Math.abs(releaseUpdate.v) < 1e-9
+  ? "equal to"
+  : Math.abs(releaseUpdate.v).toFixed(2) + " percentage points " +
+    (releaseUpdate.v < 0 ? "below" : "above")}** the model's expectation.
+The gain passes
+**${(100 * releaseUpdate.K).toFixed(0)}% of that surprise** into the state
+estimate. The posterior standard deviation is
+**${Math.sqrt(releaseUpdate.PPost).toFixed(2)}**, down from
+**${Math.sqrt(releaseUpdate.P).toFixed(2)}**.`
+```
+
+**Try these comparisons.**
+
+1. Set $y=a$. Compare the updated mean with the updated variance.
+2. Hold $a$, $P$, and $H$ fixed while moving $y$. Watch which of
+   $v,F,K,a^+,$ and $P^+$ change.
+3. Return $y$ to 1.2 and increase $H$. Explain why the release moves the
+   estimate by less even though the surprise has not changed.
+
+::: {.callout-note collapse="true"}
+## Why an Expected Release Still Matters
+
+The gain multiplies the innovation $v=y-a$; it is not a weight placed directly
+on $y$. When $y=a$, the innovation is zero and the mean does not move. The
+variance still falls because observing the expected value rules out other
+values that could have occurred.
+
+Holding $P$ and $H$ fixed while moving $y$ changes $v$ and $a^+$, but it does
+not change $F$, $K$, or $P^+$. Those three quantities describe expected
+precision before the release's realized value is known. Increasing $H$ makes
+the measurement less precise, lowers $K$, and leaves more uncertainty after
+the update.
+:::
+
+## Missing Observations: Filtering Through a Data Gap
+
+The local level model separates changes in the state, measured by $Q$, from
+measurement error, measured by $H$. The filter observes the gray points; the
+orange state is shown only so that its estimates can be evaluated. The filter
+starts from $a=0$ and $P=4$, so its first few gains are deliberately large.
+
+**Predict before using the controls.** Holding $H$ fixed, should a larger $Q$
+raise or lower the gain? Holding $Q$ fixed, should a larger $H$ raise or lower
+it? Then predict what happens to the estimate, its uncertainty band, and the
+first gain after fifteen missing observations.
+
+```{ojs}
+//| echo: false
+viewof processVariance = Inputs.range([0.01, 1], {
+  value: 0.09, step: 0.01,
+  label: "State-shock variance Q"
+})
+viewof measurementVariance = Inputs.range([0.05, 2], {
+  value: 0.64, step: 0.01,
+  label: "Measurement-error variance H"
+})
+viewof simulationSeed = Inputs.range([1, 60], {
+  value: 7, step: 1,
+  label: "Simulation seed"
+})
+viewof withGap = Inputs.toggle({
+  value: false,
+  label: "Withhold observations for reference periods 55–69"
+})
+```
+
+```{ojs}
+//| echo: false
+filterSimulation = {
+  const N = 100;
+  const rng = mulberry32((simulationSeed * 2654435761) >>> 0);
+  const randn = gaussian(rng);
+  const generated = [];
+  let alpha = 0;
+
+  for (let tau = 0; tau < N; tau++) {
+    const stateShock = Math.sqrt(processVariance) * randn();
+    const measurementError = Math.sqrt(measurementVariance) * randn();
+    alpha += stateShock;
+    generated.push({
+      tau,
+      alpha,
+      rawY: alpha + measurementError
+    });
+  }
+
+  let a = 0;
+  let P = 4;
+
+  return generated.map(d => {
+    const missing = withGap && d.tau >= 55 && d.tau < 70;
+    const aPred = a;
+    const PPred = P + processVariance;
+    let K = null;
+    let y = null;
+
+    if (!missing) {
+      y = d.rawY;
+      K = PPred / (PPred + measurementVariance);
+      a = aPred + K * (y - aPred);
       P = (1 - K) * PPred;
-      d.K = K;
     } else {
       a = aPred;
       P = PPred;
-      d.K = 0;
     }
-    d.filtered = a;
-    d.sd = Math.sqrt(P);
-  }
-  return data;
+
+    return {
+      ...d,
+      y,
+      missing,
+      filtered: a,
+      variance: P,
+      sd: Math.sqrt(P),
+      K
+    };
+  });
 }
 
-steady = {
-  const q = (sigmaEta * sigmaEta) / (sigmaEps * sigmaEps);
-  // π = P̄/σε² (steady-state *predicted* variance) solves π² − qπ − q = 0
+steadyState = {
+  const q = processVariance / measurementVariance;
   const pi = (q + Math.sqrt(q * q + 4 * q)) / 2;
-  return { q, K: pi / (pi + 1) };
+  return { q, pi, K: pi / (pi + 1) };
 }
 ```
 
@@ -76,99 +267,611 @@ steady = {
 //| echo: false
 Plot.plot({
   width: 920,
-  height: 420,
-  style: { background: "transparent", fontFamily: "Archivo, system-ui, sans-serif" },
+  height: 390,
+  style: plotStyle,
   color: {
     legend: true,
-    domain: ["observations y", "true state α", "filtered estimate a"],
-    range: ["#898781", "#eb6834", "#2a78d6"]
+    domain: ["Observation y", "True state α", "Filtered estimate a"],
+    range: [
+      "var(--bs-secondary-color)",
+      "var(--bs-orange)",
+      "var(--bs-link-color)"
+    ]
   },
-  x: { label: "t", line: false },
-  y: { label: null, grid: true },
+  x: { label: "Reference period τ", grid: false },
+  y: { label: "Level", grid: true },
   marks: [
-    Plot.areaY(sim, {
-      x: "t",
+    Plot.areaY(filterSimulation, {
+      x: "tau",
       y1: d => d.filtered - 1.96 * d.sd,
       y2: d => d.filtered + 1.96 * d.sd,
-      fill: "#2a78d6", fillOpacity: 0.12
+      fill: "var(--bs-link-color)",
+      fillOpacity: 0.12
     }),
-    Plot.dot(sim.filter(d => d.y != null).map(d => ({ t: d.t, value: d.y, series: "observations y" })),
-      { x: "t", y: "value", stroke: "series", r: 2.5, strokeWidth: 1.25 }),
-    Plot.line(sim.map(d => ({ t: d.t, value: d.alpha, series: "true state α" })),
-      { x: "t", y: "value", stroke: "series", strokeWidth: 2, strokeDasharray: "5 4" }),
-    Plot.line(sim.map(d => ({ t: d.t, value: d.filtered, series: "filtered estimate a" })),
-      { x: "t", y: "value", stroke: "series", strokeWidth: 2 }),
-    Plot.tip(sim, Plot.pointerX({
-      x: "t", y: "filtered",
-      title: d => [
-        `t = ${d.t}`,
-        d.y == null ? "y: (missing)" : `y = ${d.y.toFixed(2)}`,
-        `truth α = ${d.alpha.toFixed(2)}`,
-        `estimate a = ${d.filtered.toFixed(2)} ± ${(1.96 * d.sd).toFixed(2)}`
-      ].join("\n")
-    })),
-    Plot.ruleY([0], { stroke: "#c3c2b7" })
+    ...(withGap ? [
+      Plot.ruleX([55, 70], {
+        stroke: "var(--bs-secondary-color)",
+        strokeDasharray: "4 4"
+      })
+    ] : []),
+    Plot.dot(
+      filterSimulation
+        .filter(d => d.y !== null)
+        .map(d => ({ tau: d.tau, value: d.y, series: "Observation y" })),
+      {
+        x: "tau", y: "value", stroke: "series",
+        r: 2.5, strokeWidth: 1.25
+      }
+    ),
+    Plot.line(
+      filterSimulation.map(d => ({
+        tau: d.tau, value: d.alpha, series: "True state α"
+      })),
+      {
+        x: "tau", y: "value", stroke: "series",
+        strokeWidth: 2, strokeDasharray: "5 4"
+      }
+    ),
+    Plot.line(
+      filterSimulation.map(d => ({
+        tau: d.tau, value: d.filtered, series: "Filtered estimate a"
+      })),
+      { x: "tau", y: "value", stroke: "series", strokeWidth: 2 }
+    ),
+    Plot.ruleY([0], { stroke: "var(--bs-border-color)" })
   ]
 })
 ```
 
-The shaded band is the filter's own 95% uncertainty about the state. It is not
-decoration — it is the honest answer to "how sure are you?", and during the
-outage it is the *entire* output of the model.
-
-## The gain: how much attention each observation deserves
+The blue band is $a_{\tau\mid\tau}\pm1.96\sqrt{P_{\tau\mid\tau}}$. It
+widens when prediction adds uncertainty and narrows when an observation
+provides information.
 
 ```{ojs}
 //| echo: false
 Plot.plot({
   width: 920,
   height: 220,
-  style: { background: "transparent", fontFamily: "Archivo, system-ui, sans-serif" },
-  x: { label: "t", line: false },
-  y: { label: "Kalman gain Kₜ", domain: [0, 1], grid: true },
+  style: plotStyle,
+  x: { label: "Reference period τ" },
+  y: { label: "Kalman gain Kτ", domain: [0, 1], grid: true },
   marks: [
-    Plot.ruleY([steady.K], { stroke: "#898781", strokeDasharray: "4 4" }),
-    Plot.text([{ t: 148, K: steady.K }], {
-      x: "t", y: "K", text: d => `steady state K̄ = ${d.K.toFixed(2)}`,
-      dy: -8, textAnchor: "end", fill: "#52514e"
+    Plot.ruleY([steadyState.K], {
+      stroke: "var(--bs-secondary-color)",
+      strokeDasharray: "4 4"
     }),
-    Plot.line(sim, { x: "t", y: "K", stroke: "#2a78d6", strokeWidth: 2 }),
-    Plot.tip(sim, Plot.pointerX({ x: "t", y: "K", title: d => `t = ${d.t}\nK = ${d.K.toFixed(3)}` }))
+    Plot.line(filterSimulation, {
+      x: "tau", y: "K",
+      stroke: "var(--bs-link-color)",
+      strokeWidth: 2
+    }),
+    ...(withGap ? [
+      Plot.dot(filterSimulation.filter(d => d.tau === 70), {
+        x: "tau", y: "K",
+        fill: "var(--bs-orange)",
+        r: 6
+      })
+    ] : [])
   ]
 })
 ```
 
 ```{ojs}
 //| echo: false
-md`With your current settings the signal-to-noise ratio is
-**q = σ²_η / σ²_ε = ${steady.q.toFixed(3)}**, so the steady-state gain is
-**K̄ = ${steady.K.toFixed(3)}** — the filter permanently puts
-${(steady.K * 100).toFixed(0)}% of its weight on each new observation and
-${((1 - steady.K) * 100).toFixed(0)}% on its own model. During an outage the
-gain is zero by construction: no data, no update.`
+gapSummary = {
+  const firstBack = filterSimulation.find(d => d.tau === 70);
+  const beforeGap = filterSimulation.find(d => d.tau === 54);
+  const endGap = filterSimulation.find(d => d.tau === 69);
+  return { firstBack, beforeGap, endGap };
+}
+
+withGap
+  ? md`No gain is computed during periods 55–69 because there is no
+  measurement update. The filtered variance rises from
+  **${gapSummary.beforeGap.variance.toFixed(3)}** after period 54 to
+  **${gapSummary.endGap.variance.toFixed(3)}** after period 69. The first
+  observation back receives gain **${gapSummary.firstBack.K.toFixed(3)}**,
+  compared with the steady-state value
+  **${steadyState.K.toFixed(3)}**.`
+  : md`The signal-to-noise ratio is **q = Q/H =
+  ${steadyState.q.toFixed(3)}**, and the steady-state gain is
+  **K̄ = ${steadyState.K.toFixed(3)}**. Turn on the data gap to see the
+  prediction steps that occur when no measurement is available.`
 ```
 
-## Things to try
+**Try these comparisons.**
 
-1. **Slide σ_ε up with σ_η low.** The gain collapses toward zero — the filter
-   nearly ignores each individual dot, and the blue line becomes very smooth.
-   This is what "the data is noisy, trust the model" looks like, derived.
-2. **Slide σ_η up with σ_ε low.** Gain near one: the filter chases the data,
-   because yesterday's level genuinely tells you little about today's.
-3. **Turn on the outage.** Watch the band fan out linearly in variance (that's
-   $P_{t+1|t} = P_{t|t} + \sigma^2_\eta$ compounding), then collapse on the
-   first observation after the gap — which receives a much *larger* gain than
-   its neighbors. The filter knows it has been flying blind and treats the
-   first new data point accordingly. **That single frame is the entire
-   ragged-edge logic of a production nowcasting system.**
-4. **Change the seed.** The qualitative story survives every draw — it's a
-   property of the filter, not of luck.
+1. Increase $Q$ while holding $H$ fixed. Compare the gain and the amount of
+   short-run movement in the filtered estimate.
+2. Restore $Q$, then increase $H$. Compare the gain and the smoothness of the
+   estimate.
+3. Keep the seed fixed and turn on the data gap. Check that the orange state
+   and all observations outside the gap remain the same.
+
+::: {.callout-note collapse="true"}
+## Why Q and H Pull the Gain in Opposite Directions
+
+A larger $Q$ says the state can move substantially between periods. Older
+estimates therefore become obsolete more quickly, so new observations receive
+more weight. A larger $H$ says each observation is a noisier reading of the
+state, so new observations receive less weight.
+
+During the gap, the local level model has no measurement update. Its predicted
+mean remains at the last filtered value, while each prediction adds $Q$ to the
+variance. The first observation after the gap receives a larger gain because
+its prior is less precise. The random draws are identical with and without the
+gap; only data availability changes.
+
+This is a block of missing observations in one series. It is not yet a full
+ragged edge, which contains several series with different reference periods
+and release schedules.
+:::
+
+## Reference Periods and Release Dates: Building a Data Vintage
+
+Every cell has two dates. The reference period $\tau$ says what the value
+describes; the release date $r$ says when it became available. Move through
+the three release dates. The rows remain attached to the same economic
+periods while values appear or are revised.
+
+**Predict before changing the release date.** When $r$ advances, which parts
+of the table can change? Which date must remain attached to each row? Decide
+whether a revised value belongs to its revision date or to the period it
+describes.
 
 ```{ojs}
 //| echo: false
+vintageDates = ["31 July", "15 August", "18 September"]
+
+viewof selectedVintage = Inputs.select(vintageDates, {
+  value: "31 July",
+  label: "Release date r"
+})
+
+vintageLedger = [
+  {
+    series: "Retail sales",
+    referencePeriod: "July",
+    values: [null, 0.4, 0.2],
+    unit: "%"
+  },
+  {
+    series: "Industrial production",
+    referencePeriod: "July",
+    values: [null, null, -0.1],
+    unit: "%"
+  },
+  {
+    series: "Real GDP",
+    referencePeriod: "Previous quarter",
+    values: [-1.0, -1.0, -0.8],
+    unit: "%"
+  }
+]
+```
+
+```{ojs}
+//| echo: false
+selectedVintageIndex = vintageDates.indexOf(selectedVintage)
+
+vintageView = vintageLedger.map(row => {
+  const current = row.values[selectedVintageIndex];
+  const previous = selectedVintageIndex > 0
+    ? row.values[selectedVintageIndex - 1]
+    : null;
+
+  let status;
+  if (current === null) {
+    status = "Not yet released";
+  } else if (selectedVintageIndex === 0) {
+    status = "Available at the first displayed vintage";
+  } else if (previous === null) {
+    status = "First release";
+  } else if (current !== previous) {
+    status = "Revised";
+  } else {
+    status = "Unchanged";
+  }
+
+  return {
+    Series: row.series,
+    "Reference period τ": row.referencePeriod,
+    ["Value available at r = " + selectedVintage]:
+      current === null ? "Missing" : formatSigned(current, 1) + row.unit,
+    "What changed at this release date": status
+  };
+})
+
+Inputs.table(vintageView)
+```
+
+```{ojs}
+//| echo: false
+vintageCounts = {
+  const available = vintageLedger.filter(
+    row => row.values[selectedVintageIndex] !== null
+  ).length;
+  const firstReleases = vintageView.filter(
+    row => row["What changed at this release date"] === "First release"
+  ).length;
+  const revisions = vintageView.filter(
+    row => row["What changed at this release date"] === "Revised"
+  ).length;
+  return { available, firstReleases, revisions };
+}
+
+selectedVintageIndex === 0
+  ? md`At **r = ${selectedVintage}**, ${vintageCounts.available} of the 3
+  cells are available. This is the baseline vintage for the comparison.
+  Changing release dates changes the information set; it does not change the
+  reference period written on a row.`
+  : md`At **r = ${selectedVintage}**, ${vintageCounts.available} of the 3
+  cells are available. This release date adds
+  **${vintageCounts.firstReleases} first
+  release${vintageCounts.firstReleases === 1 ? "" : "s"}** and
+  **${vintageCounts.revisions} revision${vintageCounts.revisions === 1 ? "" : "s"}**.
+  Changing release dates changes the information set; it does not change the
+  reference period written on a row.`
+```
+
+**Trace the information flow.**
+
+1. Move from 31 July to 15 August. Identify the first release and the
+   observation that remains unavailable.
+2. Move to 18 September. Separate new observations from revisions to older
+   observations.
+3. Ask what would go wrong if the September values were inserted into the
+   July vintage.
+
+::: {.callout-note collapse="true"}
+## What Changes When the Vintage Date Changes
+
+The reference period $\tau$ determines where an observation belongs in the
+economic model. The release date $r$ determines whether that observation is
+available in a particular information set. A September revision to July retail
+sales still describes July; it must simply be absent from vintages dated before
+September.
+
+Advancing $r$ can fill a missing cell or revise a previously observed cell.
+Putting a later value into an earlier vintage creates look-ahead bias. A filter
+can skip rows marked missing, but it cannot reconstruct a release calendar that
+was never stored.
+:::
+
+## Monthly Data and Quarterly GDP: The Five Aggregation Weights
+
+Quarterly GDP is a flow. In the monthly approximation used in the notes, five
+monthly growth rates enter with weights
+$(1/3,\,2/3,\,1,\,2/3,\,1/3)$. Change the monthly values to see which
+months contribute most to the quarterly rate.
+
+**Predict before using the controls.** If each monthly growth rate were raised
+by 0.1 one at a time, which change would move quarterly growth the most? The
+five weights sum to 3 rather than 1. Decide whether they should be interpreted
+as probabilities.
+
+```{ojs}
+//| echo: false
+viewof growthTau = Inputs.range([-1.5, 1.5], {
+  value: 0.3, step: 0.1,
+  label: "Monthly growth g(τ)"
+})
+viewof growthTau1 = Inputs.range([-1.5, 1.5], {
+  value: 0.2, step: 0.1,
+  label: "Monthly growth g(τ−1)"
+})
+viewof growthTau2 = Inputs.range([-1.5, 1.5], {
+  value: 0.4, step: 0.1,
+  label: "Monthly growth g(τ−2)"
+})
+viewof growthTau3 = Inputs.range([-1.5, 1.5], {
+  value: -0.1, step: 0.1,
+  label: "Monthly growth g(τ−3)"
+})
+viewof growthTau4 = Inputs.range([-1.5, 1.5], {
+  value: 0.1, step: 0.1,
+  label: "Monthly growth g(τ−4)"
+})
+```
+
+```{ojs}
+//| echo: false
+monthlyContributions = [
+  { period: "τ", growth: growthTau, weight: 1 / 3, order: 0 },
+  { period: "τ−1", growth: growthTau1, weight: 2 / 3, order: 1 },
+  { period: "τ−2", growth: growthTau2, weight: 1, order: 2 },
+  { period: "τ−3", growth: growthTau3, weight: 2 / 3, order: 3 },
+  { period: "τ−4", growth: growthTau4, weight: 1 / 3, order: 4 }
+].map(d => ({
+  ...d,
+  contribution: d.growth * d.weight,
+  label: d.period + "  (weight " +
+    (d.weight === 1 ? "1" : d.weight === 2 / 3 ? "⅔" : "⅓") + ")"
+}))
+
+quarterlyGrowth = monthlyContributions.reduce(
+  (sum, d) => sum + d.contribution,
+  0
+)
+```
+
+```{ojs}
+//| echo: false
+Plot.plot({
+  width: 920,
+  height: 320,
+  style: plotStyle,
+  x: {
+    label: "Monthly reference period and aggregation weight",
+    domain: monthlyContributions.map(d => d.label)
+  },
+  y: {
+    label: "Contribution to quarterly growth",
+    grid: true
+  },
+  marks: [
+    Plot.ruleY([0], { stroke: "var(--bs-border-color)" }),
+    Plot.barY(monthlyContributions, {
+      x: "label",
+      y: "contribution",
+      fill: "var(--bs-link-color)"
+    }),
+    Plot.text(monthlyContributions.filter(d => d.contribution >= 0), {
+      x: "label",
+      y: "contribution",
+      text: d => formatSigned(d.contribution, 2),
+      dy: -10,
+      fill: "var(--bs-body-color)"
+    }),
+    Plot.text(monthlyContributions.filter(d => d.contribution < 0), {
+      x: "label",
+      y: "contribution",
+      text: d => formatSigned(d.contribution, 2),
+      dy: 14,
+      fill: "var(--bs-body-color)"
+    })
+  ]
+})
+```
+
+```{ojs}
+//| echo: false
+aggregationTable = monthlyContributions.map(d => ({
+  "Reference period": d.period,
+  "Monthly growth": formatSigned(d.growth, 2),
+  Weight: d.weight === 1 ? "1" : d.weight === 2 / 3 ? "2/3" : "1/3",
+  "Weighted contribution": formatSigned(d.contribution, 2)
+}))
+
+Inputs.table(aggregationTable)
+```
+
+```{ojs}
+//| echo: false
+md`The five weighted contributions sum to **quarterly growth =
+${formatSigned(quarterlyGrowth, 2)}**. The middle month, τ−2, has
+weight 1 because it enters every monthly-level comparison used to form the
+change between adjacent quarterly averages.`
+```
+
+**Try these comparisons.**
+
+1. Raise $g_{\tau-2}$ by 0.1 and record the change in quarterly growth.
+2. Return it to its original value, then raise $g_\tau$ by 0.1. Explain why
+   the effect is only one third as large.
+3. Set all five monthly growth rates equal. Compare the monthly rate with the
+   resulting quarterly rate.
+
+::: {.callout-note collapse="true"}
+## Why the Aggregation Weights Form a Tent
+
+Quarterly GDP compares averages of monthly **levels** in adjacent quarters.
+The middle monthly growth rate affects all three overlapping level
+comparisons, so it receives weight 1. The neighboring growth rates enter fewer
+comparisons and receive weights $2/3$ and $1/3$.
+
+The weights are accounting weights, not probabilities; they need not sum to
+one. If monthly growth is constant at $c$, the approximation produces
+quarterly growth of $3c$. This construction is appropriate for a flow.
+A stock measured at the end of the quarter requires a different rule.
+:::
+
+## News Decomposition: Which Release Moved the Nowcast?
+
+A release changes a target through two numbers: its innovation $v_i$ and the
+weight $w_i$ mapping that surprise into the target. Their product is the
+release's contribution. A separate control records a change caused by
+re-estimating the model rather than by data news.
+
+**Predict before using the controls.** Can a positive innovation lower the
+GDP nowcast? What must be true of its target weight? Then decide whether a
+nowcast change caused by parameter re-estimation should be attributed to the
+latest data release.
+
+```{ojs}
+//| echo: false
+viewof retailInnovation = Inputs.range([-2, 2], {
+  value: -0.8, step: 0.1,
+  label: "Retail-sales innovation v₁"
+})
+viewof retailWeight = Inputs.range([-1, 1], {
+  value: 0.25, step: 0.05,
+  label: "Retail-sales target weight w₁"
+})
+viewof productionInnovation = Inputs.range([-2, 2], {
+  value: 0.4, step: 0.1,
+  label: "Industrial-production innovation v₂"
+})
+viewof productionWeight = Inputs.range([-1, 1], {
+  value: 0.15, step: 0.05,
+  label: "Industrial-production target weight w₂"
+})
+viewof parameterRevision = Inputs.range([-0.5, 0.5], {
+  value: 0.1, step: 0.05,
+  label: "Revision from parameter re-estimation"
+})
+```
+
+```{ojs}
+//| echo: false
+newsRows = [
+  {
+    source: "Retail sales",
+    innovation: retailInnovation,
+    weight: retailWeight,
+    contribution: retailInnovation * retailWeight,
+    component: "Data news"
+  },
+  {
+    source: "Industrial production",
+    innovation: productionInnovation,
+    weight: productionWeight,
+    contribution: productionInnovation * productionWeight,
+    component: "Data news"
+  },
+  {
+    source: "Parameter re-estimation",
+    innovation: null,
+    weight: null,
+    contribution: parameterRevision,
+    component: "Parameter change"
+  }
+]
+
+dataNewsRevision = newsRows
+  .filter(d => d.component === "Data news")
+  .reduce((sum, d) => sum + d.contribution, 0)
+
+totalNowcastRevision = dataNewsRevision + parameterRevision
+```
+
+```{ojs}
+//| echo: false
+Plot.plot({
+  width: 920,
+  height: 260,
+  style: plotStyle,
+  marginLeft: 175,
+  x: {
+    label: "Contribution to the nowcast revision (percentage points)",
+    grid: true
+  },
+  y: {
+    label: null,
+    domain: newsRows.map(d => d.source)
+  },
+  color: {
+    legend: true,
+    domain: ["Data news", "Parameter change"],
+    range: ["var(--bs-link-color)", "var(--bs-secondary-color)"]
+  },
+  marks: [
+    Plot.ruleX([0], { stroke: "var(--bs-border-color)" }),
+    Plot.barX(newsRows, {
+      x: "contribution",
+      y: "source",
+      fill: "component"
+    }),
+    Plot.text(newsRows.filter(d => d.contribution >= 0), {
+      x: "contribution",
+      y: "source",
+      text: d => formatSigned(d.contribution, 2),
+      dx: 18,
+      fill: "var(--bs-body-color)"
+    }),
+    Plot.text(newsRows.filter(d => d.contribution < 0), {
+      x: "contribution",
+      y: "source",
+      text: d => formatSigned(d.contribution, 2),
+      dx: -18,
+      fill: "var(--bs-body-color)"
+    })
+  ]
+})
+```
+
+```{ojs}
+//| echo: false
+newsTable = newsRows.map(d => ({
+  Source: d.source,
+  Innovation: d.innovation === null ? "—" : formatSigned(d.innovation, 2),
+  "Target weight": d.weight === null ? "—" : formatSigned(d.weight, 2),
+  Contribution: formatSigned(d.contribution, 2)
+}))
+
+Inputs.table(newsTable)
+```
+
+```{ojs}
+//| echo: false
+md`Data news changes the nowcast by
+**${formatSigned(dataNewsRevision, 2)} percentage points**. Parameter
+re-estimation contributes **${formatSigned(parameterRevision, 2)}**, bringing
+the total reported revision to
+**${formatSigned(totalNowcastRevision, 2)} percentage points**. Only the first
+two rows belong in the news sum Σ wᵢvᵢ.`
+```
+
+**Try these comparisons.**
+
+1. Make the retail-sales innovation positive and its target weight negative.
+   Check the sign of its contribution.
+2. Set both innovations to zero while leaving the parameter revision nonzero.
+   Separate the data-news revision from the total reported revision.
+3. Hold the innovations fixed and change the weights. Explain why the same
+   release can have different effects on different targets.
+
+::: {.callout-note collapse="true"}
+## Why Good News Can Lower a Nowcast
+
+The sign of a release's contribution is the sign of $w_iv_i$. A positive
+innovation lowers the target when its model-implied target weight is negative.
+Negative weights can arise in a multivariate model after the covariance among
+the target, the release, and other observations is taken into account.
+
+The weights in this lab stand in for that model-implied mapping; they are not
+chosen freely in a production decomposition. A zero innovation contributes
+nothing to the point revision, although observing the expected value can still
+reduce uncertainty. Parameter re-estimation is a separate source of change and
+should not be attributed to release news.
+:::
+
+## From One Release to a Real-Time GDP Nowcast
+
+The five labs form one chain. A release enters a vintage on date $r$ while
+remaining attached to reference period $\tau$. Its innovation and precision
+determine a state update. Repeated prediction and updating produce a filtered
+path, even when some observations are missing. The mixed-frequency measurement
+row maps monthly states into quarterly GDP, and the news decomposition reports
+the resulting target revision release by release.
+
+Before leaving the page, explain that chain without using the formulas. If one
+step is unclear, return to the corresponding lab and change only the input
+responsible for that step. The matrix filter in the notes generalizes the same
+logic to many states and many observations.
+
+The derivations, assumptions, and notation are in the
+[Session 1 notes](../sessions/01-state-space-kalman/notes.qmd).
+
+```{ojs}
+//| echo: false
+plotStyle = ({
+  background: "transparent",
+  color: "var(--bs-body-color)",
+  fontFamily: "Archivo, system-ui, sans-serif"
+})
+
+function formatSigned(value, digits = 2) {
+  if (Math.abs(value) < 0.5 * Math.pow(10, -digits)) {
+    return (0).toFixed(digits);
+  }
+  return (value > 0 ? "+" : "−") + Math.abs(value).toFixed(digits);
+}
+
 function mulberry32(a) {
   return function () {
-    a |= 0; a = (a + 0x6D2B79F5) | 0;
+    a |= 0;
+    a = (a + 0x6D2B79F5) | 0;
     let t = Math.imul(a ^ (a >>> 15), 1 | a);
     t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
@@ -178,15 +881,17 @@ function mulberry32(a) {
 function gaussian(rng) {
   let spare = null;
   return function () {
-    if (spare !== null) { const v = spare; spare = null; return v; }
+    if (spare !== null) {
+      const value = spare;
+      spare = null;
+      return value;
+    }
     let u = 0;
     while (u === 0) u = rng();
-    const r = Math.sqrt(-2 * Math.log(u)), th = 2 * Math.PI * rng();
-    spare = r * Math.sin(th);
-    return r * Math.cos(th);
+    const radius = Math.sqrt(-2 * Math.log(u));
+    const theta = 2 * Math.PI * rng();
+    spare = radius * Math.sin(theta);
+    return radius * Math.cos(theta);
   };
 }
 ```
-
-*The math behind this page is derived in the
-[Session 1 notes](../sessions/01-state-space-kalman/notes.qmd).*

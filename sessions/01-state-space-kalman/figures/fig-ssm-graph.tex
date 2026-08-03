@@ -1,0 +1,51 @@
+% The state space model as a directed graph. The point of the figure is A3:
+% mutual independence is the arrow that is not there, marked on the right.
+\documentclass[border=3pt]{standalone}
+\input{nwfig}
+\begin{document}
+\begin{tikzpicture}[
+  >={Stealth[length=4.4pt,width=3.4pt]},
+  state/.style={circle, draw=nwInk, line width=0.6pt, minimum size=10mm,
+                inner sep=0pt, text=nwInk},
+  obsv/.style={rectangle, draw=nwInk, line width=0.6pt, fill=nwBlue!12,
+               minimum size=9mm, inner sep=0pt, text=nwInk},
+  shock/.style={text=nwMut, inner sep=1pt},
+  lab/.style={text=nwMut, font=\footnotesize, inner sep=2pt},
+  link/.style={->, draw=nwInk, line width=0.6pt},
+  slink/.style={->, draw=nwMut, line width=0.5pt},
+]
+
+\def\dx{3.1}
+
+\foreach \i/\lbl in {0/{\tau-1}, 1/{\tau}, 2/{\tau+1}} {
+  \node[state] (a\i) at (\i*\dx,  0)    {$\alpha_{\lbl}$};
+  \node[obsv]  (y\i) at (\i*\dx, -2.2)  {$y_{\lbl}$};
+  \node[shock] (e\i) at (\i*\dx,  1.75) {$\eta_{\lbl}$};
+  \node[shock] (v\i) at (\i*\dx, -3.95) {$\varepsilon_{\lbl}$};
+  \draw[slink] (e\i) -- (a\i);
+  \draw[slink] (v\i) -- (y\i);
+  \draw[link]  (a\i) -- node[lab, right] {$Z$} (y\i);
+}
+
+\draw[link] (a0) -- node[lab, above] {$T$} (a1);
+\draw[link] (a1) -- node[lab, above] {$T$} (a2);
+\draw[link, dashed, draw=nwMut] (-1.45,0) -- (a0);
+\draw[link, dashed, draw=nwMut] (a2) -- ($(a2)+(1.45,0)$);
+
+% row labels
+\node[lab, anchor=east] at (-1.55,  1.75) {state shocks};
+\node[lab, anchor=east] at (-1.55, -3.95) {measurement noise};
+\node[lab, anchor=east] at (-1.6,   0)    {latent};
+\node[lab, anchor=east] at (-1.6,  -2.2)  {observed};
+
+% ---- A3: the arrow that is not there ----
+\coordinate (eR) at (8.15,  1.75);
+\coordinate (vR) at (8.15, -3.95);
+\draw[dotted, nwOrange, line width=0.9pt] (e2) -- (eR) -- (8.15, -0.72);
+\draw[dotted, nwOrange, line width=0.9pt] (8.15, -1.48) -- (vR) -- (v2);
+\node[text=nwOrange] at (8.15, -1.1) {$\times$};
+\node[text=nwOrange, font=\footnotesize, anchor=west]
+  at (8.35, -1.1) {A3};
+
+\end{tikzpicture}
+\end{document}
