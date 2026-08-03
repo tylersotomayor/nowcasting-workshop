@@ -4,7 +4,7 @@
 These notes pair with the [slides](slides.qmd), the interactive
 [factor model playground](../../interactives/factor-playground.qmd), and
 [Practicum 1](../../practica/p1-weekly-tracker/index.qmd), whose
-[instructor build](../../practica/p1-weekly-tracker/build/index.qmd) is the
+[reference build](../../practica/p1-weekly-tracker/build/index.qmd) is the
 running real-data example. The PDF version, compiled from the same source, is
 under "Other Formats."
 :::
@@ -573,7 +573,7 @@ earns a weight near zero. The estimator discovers the courtroom rule.
 
 ### The P1 Build as a Worked Instance
 
-The Practicum 1 instructor build runs exactly this computation on four public
+The Practicum 1 reference build runs exactly this computation on four public
 weekly series (each transformed and standardized; the transformation is the
 subject of @sec-tracker). Its estimated weights, computed on the pre-2020
 calibration sample, are worth reading like regression coefficients:
@@ -585,7 +585,7 @@ calibration sample, are worth reading like regression coefficients:
 | Consumer loans | 0.20 | Weakly cyclical in year-over-year terms |
 | Bank credit | −0.08 | Nearly acyclical; correctly ignored |
 
-: Principal-component weights from the P1 instructor build, estimated on the pre-2020 sample. The first component explains 48 percent of the calibration panel's variance. {#tbl-p1-weights}
+: Principal-component weights from the P1 reference build, estimated on the pre-2020 sample. The first component explains 48 percent of the calibration panel's variance. {#tbl-p1-weights}
 
 The near-zero weight on bank credit is not a failure. Banks' balance sheets
 *expand* in panics as firms draw committed credit lines, so the series is

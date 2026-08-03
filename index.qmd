@@ -8,7 +8,7 @@ format:
 
 ```{=html}
 <div class="nw-hero">
-  <div class="eyebrow">Columbia University · Workshop · Spring 2027</div>
+  <div class="eyebrow">Columbia University · Workshop · 2026–2027</div>
   <h1>Reading the economy in real time.</h1>
   <p class="lede">Most measures of economic activity are published after the period they
   describe and revised later. This workshop asks what can be learned before then from weekly
@@ -55,7 +55,7 @@ format:
     </div>
     <div class="stat">
       <div class="big">+1.8%</div>
-      <div class="sub">instructor nowcast · ±1.1 · vs GDPNow +2.0</div>
+      <div class="sub">reference build · ±1.1 · vs GDPNow +2.0</div>
     </div>
   </div>
 </div>
@@ -84,16 +84,12 @@ format:
 </script>
 ```
 
-## How the materials work {.unnumbered}
+## About {.unnumbered}
 
-One source generates everything. Each session is written once and compiled to **slides**
-(reveal.js), **lecture notes** (LaTeX-compiled PDF), and **this website**, where the math is
-interleaved with [interactive explorables](interactives/index.qmd) that run in your browser.
-Start with the [Kalman filter playground](interactives/kalman-playground.qmd) — no setup needed.
+I put this together for other students who want to work on forecasting and nowcasting. These
+methods usually get picked up in fragments, a paper here and a replication file there, which
+makes joint projects slow to start and hard to trust.
 
-Every practicum and the capstone has a **fully worked instructor build** — the same projects a
-student produces, done end-to-end, serving as the benchmark example. Backtests run on archived
-data vintages (ALFRED), never on today's revised history.
-
-*This workshop modernizes and extends the "Nowcasting and Forecasting with High-Frequency
-Information" elective at the Barcelona School of Economics (2025).*
+Eight sessions, each pairing one method with the code that runs it on real data. By the end you
+should be able to build a nowcast, defend its error bars, and read someone else's model without
+a long preamble. Python and a first course in econometrics are enough to begin.

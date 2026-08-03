@@ -11,7 +11,7 @@ format:
 ::: {.callout-tip}
 ## The destination
 
-**[The instructor build](build/index.qmd)** — a weekly activity tracker built
+**[The reference build](build/index.qmd)** — a weekly activity tracker built
 from four public FRED series, scaled to GDP units, benchmarked against the
 official Weekly Economic Index. Live data, executed code, every figure
 reproducible. That page is the standard this practicum is graded against;
@@ -33,7 +33,7 @@ end to end, from public data only.
 A reproducible report (Quarto notebook or equivalent) that:
 
 1. **pulls at least four weekly U.S. series from FRED** programmatically (no
-   hand-downloaded files) — the instructor build uses initial claims, continued
+   hand-downloaded files) — the reference build uses initial claims, continued
    claims, bank credit, and consumer loans; you are encouraged to find better
    ones (EIA energy volumes, rail carloads, anything public and weekly);
 2. **transforms** each to a stationary, seasonally comparable form (52-week

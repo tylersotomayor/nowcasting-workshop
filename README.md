@@ -1,7 +1,7 @@
 # Nowcasting with High-Frequency Data — workshop
 
 Course site for the Columbia workshop, a modernized rebuild of the BSE
-"Nowcasting and Forecasting with High-Frequency Information" elective.
+"Nowcasting and Forecasting with High-Frequency Real-Time Data" elective.
 Sibling project of [tylersotomayor.com](https://tylersotomayor.com); deploys to
 `nowcasting.tylersotomayor.com` through GitHub Pages.
 
@@ -26,7 +26,7 @@ Quarto pages — they run entirely in the reader's browser, no server.
 - `sessions/NN-slug/` — one folder per session: `notes.qmd` (html+pdf),
   `slides.qmd` (revealjs), `references.bib`
 - `interactives/` — browser-native explorables (OJS)
-- `practica/` — project assignments + worked instructor builds
+- `practica/` — project assignments + worked reference builds
 - `capstone/` — the nowcasting-dashboard capstone spec
 
 ## Commands
@@ -55,4 +55,4 @@ artifact through GitHub Pages at the custom domain above.
 
 Mined from the BSE course archive at
 `~/BSE_2/nowcasting_forecasting/Macro2025/` (datasets, papers, session order).
-Do not copy instructor-authored slides verbatim — all prose here is original.
+Do not copy the original course's slides verbatim — all prose here is original.

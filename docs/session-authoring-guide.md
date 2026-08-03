@@ -772,8 +772,8 @@ endpoints, missing-data states, and narrow screens.
 
 ### Phase 8: build slides last
 
-Extract the lecture arc from the stable chapter. Decide what the instructor
-must say and what the slide must display. Reuse notation and figures; do not
+Extract the lecture arc from the stable chapter. Decide what must be said aloud
+and what the slide must display. Reuse notation and figures; do not
 copy paragraphs. Add links to the playground and exercise workflow where they
 will be used.
 

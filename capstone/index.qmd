@@ -16,11 +16,3 @@ The course converges on one artifact: a **live nowcasting dashboard** that
 5. **benchmarks against the professionals** — the Atlanta Fed's GDPNow and the
    NY Fed Staff Nowcast, plotted on the same axes, scored with the same rules
    (RMSE for the point nowcast, calibration for the bands).
-
-The **instructor build** of this dashboard is developed in the open as the
-course's benchmark example — the standard a student capstone is measured
-against, and a standing demonstration that the course's methods survive contact
-with real, ragged, revised data.
-
-*Status: in development. The instructor build will live at
-`nowcast.tylersotomayor.com`.*

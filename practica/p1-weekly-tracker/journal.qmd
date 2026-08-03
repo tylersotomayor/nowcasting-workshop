@@ -1,6 +1,6 @@
 ---
 title: "P1 · Build journal"
-subtitle: "How the instructor build actually went"
+subtitle: "How the reference build actually went"
 date: 2026-07-30
 css: [../../sessions/notes-ebook.css]
 format:
@@ -8,7 +8,7 @@ format:
     include-after-body: ../../sessions/notes-chapter.html
 ---
 
-*This page records the process behind [the instructor build](build/index.qmd) —
+*This page records the process behind [the reference build](build/index.qmd) —
 decisions, dead ends included. Students rarely get to see an expert's
 intermediate states; this is ours, kept honest.*
 

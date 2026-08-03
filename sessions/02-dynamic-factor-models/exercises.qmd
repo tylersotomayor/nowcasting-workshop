@@ -380,7 +380,7 @@ ambiguity makes the pair, not each member, the identified object.
 extraction from scratch: pull the four weekly FRED series, transform each to
 a 52-week log difference with the claims series sign-flipped, standardize on
 the pre-2020 calibration window, and compute the first principal component of
-the calibration panel. Verify your weights against the instructor build.
+the calibration panel. Verify your weights against the reference build.
 Then compute each series' common share with respect to your estimated factor
 and rank the four series by usefulness. Does the ranking match the weights?
 Should it?
@@ -442,7 +442,7 @@ weights = pd.Series(w, index=z.columns)
 share   = S[0]**2 / (S**2).sum()
 common  = zc.corrwith(pd.Series(zc.values @ w, index=zc.index))**2
 
-# verification against the instructor build (tolerances absorb data
+# verification against the reference build (tolerances absorb data
 # revisions between the build's retrieval date and yours)
 np.testing.assert_allclose(
     weights[["initial claims", "continued claims"]], [0.69, 0.69], atol=0.03)
@@ -451,7 +451,7 @@ assert 0.44 < share < 0.52
 ```
 
 At the retrieval date used for these notes, the computation reproduces the
-instructor build exactly: weights $0.69$, $0.69$, $-0.08$, $0.20$ for
+reference build exactly: weights $0.69$, $0.69$, $-0.08$, $0.20$ for
 initial claims, continued claims, bank credit, and consumer loans, with the
 first component explaining 48 percent of calibration-panel variance. The
 assertions are deliberately tolerant: FRED revises claims for several weeks
