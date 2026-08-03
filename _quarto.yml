@@ -1,6 +1,18 @@
 project:
   type: website
   output-dir: _site
+  resources:
+    - handbook.pdf
+  render:
+    # The handbook binds the session bodies into one PDF; it is built on demand
+    # with `quarto render handbook.qmd`, not on every site render.
+    - "**/*.qmd"
+    - "!handbook.qmd"
+    # Shared chapter fragments are included by notes/solutions and should not
+    # appear as standalone pages in the published site.
+    - "!sessions/**/exercises.qmd"
+    - "!sessions/**/glossary.qmd"
+    - "!sessions/**/glossary-course-additions.qmd"
 
 website:
   title: "Nowcasting with High-Frequency Data"

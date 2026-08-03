@@ -3,8 +3,7 @@
 Course site for the Columbia workshop, a modernized rebuild of the BSE
 "Nowcasting and Forecasting with High-Frequency Information" elective.
 Sibling project of [tylersotomayor.com](https://tylersotomayor.com); deploys to
-`nowcasting.tylersotomayor.com` (Cloudflare Pages custom domain — DNS at Porkbun,
-one CNAME when we go live).
+`nowcasting.tylersotomayor.com` through GitHub Pages.
 
 ## Architecture
 
@@ -36,9 +35,9 @@ Quarto pages — they run entirely in the reader's browser, no server.
 
 ## Deploying
 
-Cloudflare Pages can't run Quarto natively; render in CI and publish `_site/`:
-GitHub Action with `quarto-dev/quarto-actions/setup` + `quarto render`, then
-`cloudflare/pages-action` (or `wrangler pages deploy _site`). Not wired up yet.
+Pushing `main` starts `.github/workflows/deploy.yml`. The workflow installs
+Quarto and TinyTeX, renders the complete site into `_site/`, and publishes the
+artifact through GitHub Pages at the custom domain above.
 
 ## Content sources
 

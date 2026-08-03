@@ -13,6 +13,8 @@
 \usepackage{titlesec}
 \usepackage{caption}
 \usepackage{etoc}
+\usepackage{makeidx}
+\makeindex
 
 \doublespacing
 \setlength{\parindent}{0pt}
@@ -67,10 +69,12 @@
 \captionsetup{font=small,labelfont=bf,labelsep=period,
   justification=raggedright,singlelinecheck=false,width=0.86\linewidth}
 
-% ---------- links in the house accent ----------
+% ---------- links: fully functional, visually quiet ----------
 \definecolor{nwaccent}{HTML}{002FA7}
+\definecolor{nwmuted}{HTML}{5B6168}
 \AtBeginDocument{\hypersetup{colorlinks=true,
-  linkcolor=nwaccent,citecolor=nwaccent,urlcolor=nwaccent,filecolor=nwaccent}}
+  linkcolor=black,citecolor=black,urlcolor=black,filecolor=black,
+  menucolor=black}}
 
 % ---------- callouts: no tinted panel, no frame ----------
 % Quarto emits callouts as a tcolorbox whose options are fixed inline, so the
@@ -96,23 +100,58 @@
     {\normalfont\footnotesize\scshape\raggedleft #2\par}%
   \end{minipage}}\par\vspace{1.5em}}
 
-% contents strip: small-caps label between two hairlines, sections only
-\newlength{\nwtocindent}\setlength{\nwtocindent}{1.6em}
-\newlength{\nwtocnumw}\setlength{\nwtocnumw}{2.6em}
+% contents panel: a quiet number/title/page grid between two hairlines.
+% Section titles and page numbers remain live links, but print in black.
+\newlength{\nwtocnumw}\setlength{\nwtocnumw}{2.35em}
+\newlength{\nwtocpagew}\setlength{\nwtocpagew}{2.1em}
+\newlength{\nwtocsubindent}\setlength{\nwtocsubindent}{1.15em}
 \etocsetstyle{section}{}{}
-  {\noindent\hspace{\nwtocindent}%
-   \parbox[t]{\dimexpr\linewidth-\nwtocindent\relax}{%
-     \hangindent=\nwtocnumw\hangafter=1
-     \makebox[\nwtocnumw][l]{\etocnumber}\etocname\par}%
-   \par\vspace{1.5pt}}{}
+  {\noindent
+   \makebox[\nwtocnumw][l]{\footnotesize\bfseries\color{nwmuted}\etocnumber}%
+   \parbox[t]{\dimexpr\linewidth-\nwtocnumw-\nwtocpagew-0.8em\relax}{%
+     \raggedright\small\etocname}%
+   \hfill\makebox[\nwtocpagew][r]{\footnotesize\color{nwmuted}\etocpage}%
+   \par\vspace{0.38em}}{}
+\etocsetstyle{subsection}{}{}
+  {\noindent
+   \makebox[\dimexpr\nwtocnumw+\nwtocsubindent\relax][l]{%
+     \scriptsize\bfseries\color{nwmuted}\etocnumber}%
+   \parbox[t]{\dimexpr\linewidth-\nwtocnumw-\nwtocsubindent-\nwtocpagew-0.8em\relax}{%
+     \raggedright\footnotesize\etocname}%
+   \hfill\makebox[\nwtocpagew][r]{\scriptsize\color{nwmuted}\etocpage}%
+   \par\vspace{0.24em}}{}
+\etocsetstyle{subsubsection}{}{}
+  {\noindent
+   \makebox[\dimexpr\nwtocnumw+2\nwtocsubindent\relax][l]{%
+     \scriptsize\bfseries\color{nwmuted}\etocnumber}%
+   \parbox[t]{\dimexpr\linewidth-\nwtocnumw-2\nwtocsubindent-\nwtocpagew-0.8em\relax}{%
+     \raggedright\footnotesize\etocname}%
+   \hfill\makebox[\nwtocpagew][r]{\scriptsize\color{nwmuted}\etocpage}%
+   \par\vspace{0.2em}}{}
 \newcommand{\nwcontents}[1]{%
-  \par\nobreak{\noindent\normalfont\scshape\small #1}\par
-  \vspace{-0.4em}\noindent\rule{\linewidth}{0.4pt}\par\smallskip
-  \begingroup\small\setlength{\parskip}{0pt}\setstretch{1.0}%
-    \hypersetup{linkcolor=black}% the strip reads as a contents list, not links
-    \etocsetnexttocdepth{1}\etocsettocstyle{}{}\tableofcontents
-  \endgroup
-  \vspace{-0.3em}\noindent\rule{\linewidth}{0.4pt}\par}
+  \par\nobreak
+  \begingroup
+    \setlength{\parskip}{0pt}\setstretch{1.0}%
+    {\noindent\normalfont\bfseries\scshape\small #1\par}%
+    \vspace{0.4em}\noindent\rule{\linewidth}{0.55pt}\par
+    \vspace{0.45em}%
+    {\noindent\scriptsize\scshape\color{nwmuted}%
+      \makebox[\nwtocnumw][l]{No.}%
+      \makebox[\dimexpr\linewidth-\nwtocnumw-\nwtocpagew\relax][l]{Topic}%
+      \makebox[\nwtocpagew][r]{Page}\par}%
+    \vspace{0.45em}%
+    \hypersetup{linkcolor=black}%
+    \etocsetnexttocdepth{\nwContentsDepth}%
+    \etocsettocstyle{}{}\tableofcontents
+    \ifdefempty{\nwHasIndex}{}{%
+      \noindent\makebox[\nwtocnumw][l]{}%
+      \parbox[t]{\dimexpr\linewidth-\nwtocnumw-\nwtocpagew-0.8em\relax}{%
+        \raggedright\small\hyperref[course-index]{Index}}%
+      \hfill\makebox[\nwtocpagew][r]{%
+        \footnotesize\color{nwmuted}\pageref{course-index}}%
+      \par\vspace{0.38em}}%
+    \vspace{0.05em}\noindent\rule{\linewidth}{0.4pt}\par
+  \endgroup}
 
 % ---------- the chapter opener ----------
 % Values are captured from document metadata by the title.tex partial.
@@ -124,6 +163,8 @@
 \providecommand{\nwEpigraph}{}
 \providecommand{\nwEpigraphSource}{}
 \providecommand{\nwContentsLabel}{Contents of this session}
+\providecommand{\nwHasIndex}{}
+\providecommand{\nwContentsDepth}{1}
 
 \newcommand{\nwopener}{%
   \thispagestyle{plain}%

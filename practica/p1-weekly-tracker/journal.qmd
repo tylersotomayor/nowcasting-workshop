@@ -5,7 +5,7 @@ date: 2026-07-30
 css: [../../sessions/notes-ebook.css]
 format:
   html:
-    include-after-body: ../../sessions/notes-font-toggle.html
+    include-after-body: ../../sessions/notes-chapter.html
 ---
 
 *This page records the process behind [the instructor build](build/index.qmd) —

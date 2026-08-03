@@ -1,18 +1,16 @@
 ---
 title: "The Nowcasting Problem, State Space Models & the Kalman Filter"
-subtitle: "Session 1 · Lecture notes"
+subtitle: "Session 1"
 author: "Tyler Sotomayor"
-date: 2026-07-30
-date-format: "dddd, D MMMM YYYY"
 
 # ————— chapter opener —————
-# The PDF partials in ../_pdf read these; the HTML opener derives the same
-# values from `subtitle` (split on ·) and the navbar title, so keep them in
-# step. Uncomment the epigraph pair to set one above the contents strip.
+# The PDF partials in ../_pdf read these; the HTML opener derives the session
+# kicker from `subtitle` and the course from the navbar title. Uncomment the
+# epigraph pair to set one above the contents strip.
 kicker: "Session 1"
 course: "Nowcasting with High-Frequency Data"
-strand: "Lecture notes"
 contents-label: "Contents of this session"
+solutions-companion: true
 # epigraph: "..."
 # epigraph-source: "..."
 
@@ -28,6 +26,8 @@ execute:
   freeze: true
   echo: false
   warning: false
+filters:
+  - ../../filters/course-apparatus.lua
 css:
   - ../notes-ebook.css
 format:
@@ -57,6 +57,10 @@ csl: ../nowcasting-apa.csl
 ---
 
 {{< include _body.qmd >}}
+
+```{=latex}
+\clearpage
+```
 
 ## References {.unnumbered}
 

@@ -1,0 +1,98 @@
+---
+title: "Nowcasting with High-Frequency Data"
+subtitle: "Course handbook · Sessions 1–2"
+author: "Tyler Sotomayor"
+date: 2026-07-30
+date-format: "dddd, D MMMM YYYY"
+
+# ————— chapter opener ————— (see sessions/_pdf/handbook.tex)
+kicker: "Course handbook"
+course: "Nowcasting with High-Frequency Data"
+strand: "Collected sessions"
+contents-label: "Contents of this handbook"
+contents-index: true
+
+# Each session is a part; sections restart at 1 inside each one, so a session
+# numbers the same here as it does in its standalone PDF. The part dividers are
+# emitted as raw LaTeX rather than as `#` headings: with a level-1 heading
+# present, pandoc would demote the bodies' `##` to \subsection and number them
+# 1.1 / 1.1.1. Leaving `##` as the highest markdown level keeps it \section.
+number-sections: true
+toc-depth: 3
+
+fig-cap-location: top
+link-citations: true
+
+filters:
+  - filters/course-apparatus.lua
+
+format:
+  pdf:
+    documentclass: article
+    geometry:
+      - letterpaper
+      - top=1in
+      - bottom=1in
+      - left=1.15in
+      - right=1in
+      - headheight=14pt
+    toc: false          # the contents strip is part of the opener instead
+    colorlinks: true
+    number-sections: true
+    template-partials:
+      - sessions/_pdf/title.tex
+      - sessions/_pdf/before-body.tex
+    include-in-header:
+      - sessions/_pdf/handbook.tex
+      - sessions/_pdf/handbook-parts.tex
+
+bibliography:
+  - sessions/01-state-space-kalman/references.bib
+  - sessions/02-dynamic-factor-models/references.bib
+csl: sessions/nowcasting-apa.csl
+---
+
+```{=latex}
+\part{Session 1 · The Nowcasting Problem, State Space Models \& the Kalman Filter}
+```
+
+{{< include /sessions/01-state-space-kalman/_body.qmd >}}
+
+```{=latex}
+\part{Session 2 · Dynamic Factor Models \& Weekly Economic Trackers}
+```
+
+{{< include /sessions/02-dynamic-factor-models/_body.qmd >}}
+
+```{=latex}
+\clearpage
+\section*{References}
+\addcontentsline{toc}{section}{References}
+```
+
+::: {#refs}
+:::
+
+```{=latex}
+\clearpage
+\section*{Course Glossary}
+\addcontentsline{toc}{section}{Course Glossary}
+\markright{Course Glossary}
+\subsection*{Session 1 terms}
+```
+
+{{< include /sessions/01-state-space-kalman/glossary.qmd >}}
+
+```{=latex}
+\subsection*{Terms introduced in Session 2}
+```
+
+{{< include /sessions/02-dynamic-factor-models/glossary-course-additions.qmd >}}
+
+```{=latex}
+\clearpage
+\markright{Index}
+\phantomsection
+\label{course-index}
+\printindex
+```

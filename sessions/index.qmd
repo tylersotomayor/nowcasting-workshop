@@ -6,15 +6,18 @@ toc: false
 Each session ships in three formats compiled from one source: web notes (with
 interactive elements), a LaTeX-compiled PDF, and reveal.js slides.
 
+The [course handbook](../handbook.pdf) collects the available sessions in one
+PDF, followed by the course-wide glossary and index.
+
 | # | Session | Materials | Status |
 |---|---------|-----------|--------|
-| 1 | The nowcasting problem; state space models & the Kalman filter | [notes](01-state-space-kalman/notes.qmd) · [slides](01-state-space-kalman/slides.qmd) · [playground](../interactives/kalman-playground.qmd) | live |
-| 2 | Dynamic factor models; weekly economic trackers (Lewis et al. 2022) | [notes](02-dynamic-factor-models/notes.qmd) · [slides](02-dynamic-factor-models/slides.qmd) · [P1](../practica/p1-weekly-tracker/index.qmd) | live |
-| 3 | Seasonal adjustment of high-frequency data (STL / MSTL / TBATS) | — | in development |
-| 4 | Text as data: from VADER to LLM-based sentiment indicators | — | in development |
-| 5 | ML for time series + time-series foundation models | — | in development |
-| 6 | Nonlinear tools: Markov switching, MIDAS, quantile regression | — | in development |
-| 7 | Capstone sprint: dashboard assembly & vintage-honest backtesting | — | in development |
-| 8 | Demo day | — | in development |
+| 1 | The Nowcasting Problem; State Space Models & the Kalman Filter | [notes](01-state-space-kalman/notes.qmd) · [solutions](01-state-space-kalman/solutions.qmd) · [slides](01-state-space-kalman/slides.qmd) · [playground](../interactives/kalman-playground.qmd) | live |
+| 2 | Dynamic Factor Models; Weekly Economic Trackers (Lewis et al. 2022) | [notes](02-dynamic-factor-models/notes.qmd) · [slides](02-dynamic-factor-models/slides.qmd) · [P1](../practica/p1-weekly-tracker/index.qmd) | live |
+| 3 | Seasonal Adjustment of High-Frequency Data (STL / MSTL / TBATS) | — | in development |
+| 4 | Text as Data: From VADER to LLM-Based Sentiment Indicators | — | in development |
+| 5 | ML for Time Series + Time-Series Foundation Models | — | in development |
+| 6 | Nonlinear Tools: Markov Switching, MIDAS, Quantile Regression | — | in development |
+| 7 | Capstone Sprint: Dashboard Assembly & Vintage-Honest Backtesting | — | in development |
+| 8 | Demo Day | — | in development |
 
 : {tbl-colwidths="[5,45,35,15]"}

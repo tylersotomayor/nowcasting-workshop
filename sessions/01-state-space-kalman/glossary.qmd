@@ -1,0 +1,115 @@
+::: {.session-glossary}
+[Backcast]{.glossary-head data-term="backcast"}
+: An estimate of a reference period that has ended but whose official target has not yet been released. A backcast uses the same machinery as a forecast or nowcast; only the target's position on the release calendar differs.
+
+[Backtest or backtesting]{.glossary-head data-term="backtesting"}
+: A historical evaluation that reruns a forecasting procedure at past origins using only the information that was genuinely available then. A real-time backtest therefore needs archived vintages as well as archived outcomes.
+
+[Benchmark]{.glossary-head data-term="benchmark"}
+: A comparison forecast used to judge whether a more elaborate method adds value. Useful benchmarks are credible alternatives a forecaster could actually have used, not deliberately weak straw models.
+
+[Centering]{.glossary-head data-term="centering"}
+: The location of a residual distribution relative to zero. Innovations centered away from zero reveal a systematic tendency to predict too high or too low.
+
+[Diffuse]{.glossary-head data-term="diffuse"}
+: Describes prior information that is deliberately weak or uninformative for an initial state component. A diffuse treatment is appropriate when a nonstationary level has no finite unconditional distribution.
+
+[Diffuse initialization]{.glossary-head data-term="diffuse-initialization"}
+: An initialization that represents little or no reliable prior information about one or more state components. Exact diffuse methods take the limiting case analytically; a large finite covariance is an approximation.
+
+[Distributional shape]{.glossary-head data-term="distributional-shape"}
+: Features of a distribution beyond its center and scale, including skewness, tail thickness, and outliers. Innovation shape matters because a Gaussian model assigns specific probabilities to extreme forecast errors.
+
+[Dynamic factor model]{.glossary-head data-term="dynamic-factor-model"}
+: A model in which many observed series load on a small number of evolving common factors. It turns a large, correlated indicator panel into a low-dimensional state-space system.
+
+[Filtered estimate]{.glossary-head data-term="filtered-estimate"}
+: An estimate of a state using observations available only through that state's date within a vintage. It is the appropriate object for reconstructing a real-time information set.
+
+[Forecast]{.glossary-head data-term="forecast"}
+: An estimate of a target whose reference period has not yet begun or ended, depending on the convention being used. In these notes, the term contrasts with a nowcast of the period under way and a backcast of a completed but unpublished period.
+
+[Initialization]{.glossary-head data-term="initialization"}
+: The choice of the state distribution before the first filtering update. It supplies the initial mean and covariance from which every later prediction and update is recursively computed.
+
+[Innovation]{.glossary-head data-term="innovation"}
+: The observed release minus its conditional expectation just before it arrives. It is the portion of the observation that is new relative to the model's information set.
+
+[Innovation variance]{.glossary-head data-term="innovation-variance"}
+: The model-implied conditional variance of an innovation. It combines uncertainty about the predicted state with the measurement error in the arriving observation.
+
+[Kalman gain]{.glossary-head data-term="kalman-gain"}
+: The coefficient or matrix that maps an innovation into a revision of the estimated state. It rises when the prior state is uncertain relative to the observation and falls when the observation is noisy.
+
+[Latent]{.glossary-head data-term="latent"}
+: Not directly observed. A latent state is inferred from its dynamics and from observed variables that measure it imperfectly.
+
+[Local level model]{.glossary-head data-term="local-level-model"}
+: A state-space model in which an unobserved level follows a random walk and the observed series equals that level plus measurement error. It is the simplest model that separates genuine state movement from observation noise.
+
+[Log-likelihood]{.glossary-head data-term="log-likelihood"}
+: The logarithm of the likelihood, viewed as a function of model parameters for the observed data. Taking logs converts a product of conditional densities into a sum and is numerically easier to optimize.
+
+[Loss function]{.glossary-head data-term="loss-function"}
+: A rule that assigns a cost to a forecast error. Squared loss emphasizes large misses; absolute loss is less sensitive to a small number of extreme errors.
+
+[Measurement error]{.glossary-head data-term="measurement-error"}
+: The component of an observation that does not reflect the state the model is trying to measure. It can include sampling error, reporting noise, and series-specific movements.
+
+[Nonstationary]{.glossary-head data-term="nonstationary"}
+: Describes a process whose unconditional distribution is not stable over time. A random walk is nonstationary because its variance grows with the horizon and it has no finite unconditional covariance.
+
+[Nowcast]{.glossary-head data-term="nowcast"}
+: An estimate of a target for the period currently under way, made before the official target is observed. Every nowcast must be paired with an information or release date.
+
+[Nowcast commentary]{.glossary-head data-term="nowcast-commentary"}
+: A plain-language account of why a nowcast changed, normally identifying each release, its model surprise, and its contribution. It is the interpretive layer of a production nowcasting system.
+
+[Prediction step]{.glossary-head data-term="prediction-step"}
+: The part of the Kalman recursion that carries a filtered state distribution forward through the transition equation before the next measurement is used. It propagates the mean and adds uncertainty from new state shocks.
+
+[Production report]{.glossary-head data-term="production-report"}
+: The reproducible record accompanying an operational nowcast. It should identify the vintage, target, parameters or model version, uncertainty interval, release contributions, and any re-estimation effect.
+
+[Ragged edge]{.glossary-head data-term="ragged-edge"}
+: The staircase of missing values at the end of a real-time data panel caused by series being released on different schedules. The pattern reflects publication timing, not arbitrary deletion.
+
+[Rauch--Tung--Striebel smoother]{.glossary-head data-term="rts-smoother"}
+: A backward recursion that revises earlier filtered state estimates using later observations in the same vintage. It is commonly abbreviated RTS smoother.
+
+[Reference period]{.glossary-head data-term="reference-period"}
+: The economic week, month, or quarter described by an observation. It is distinct from the later date on which that observation is released.
+
+[Release date]{.glossary-head data-term="release-date"}
+: The calendar date and time at which an observation or revision becomes available to the forecaster. It determines whether the value may enter a particular real-time information set.
+
+[Scale]{.glossary-head data-term="scale"}
+: The dispersion of a residual distribution. Standardized innovations with variance far from one indicate that the model's forecast uncertainty is too large or too small.
+
+[Serial dependence]{.glossary-head data-term="serial-dependence"}
+: Predictable association between values of a series at different dates. Serial dependence in innovations means that some time-series structure remains unmodeled.
+
+[Shock]{.glossary-head data-term="shock"}
+: A new, unpredictable disturbance that moves a state between periods. Its covariance determines how much state uncertainty accumulates during prediction.
+
+[Signal-to-noise ratio]{.glossary-head data-term="signal-to-noise-ratio"}
+: A comparison of variation attributed to the evolving state with variation attributed to measurement noise. In the local level model it is $Q/H$ and governs how responsive the filter is to new observations.
+
+[Smoothed estimate]{.glossary-head data-term="smoothed-estimate"}
+: An estimate of an earlier state that uses later observations from the full vintage. It is a hindsight estimate and therefore must not be presented as what was known in real time.
+
+[Stability]{.glossary-head data-term="stability"}
+: Constancy of a model's predictive relationships and error behavior over time. A model can be well centered and scaled on average yet fail during a particular regime.
+
+[State]{.glossary-head data-term="state"}
+: The smallest collection of variables needed to summarize the model's current condition and generate the distribution of future observations. A state can contain latent factors, lags, trends, seasonal components, or time-varying coefficients.
+
+[Stationary]{.glossary-head data-term="stationary"}
+: Describes a process with a time-invariant unconditional distribution. For a stable linear state equation, stationarity permits initialization at the process's unconditional mean and covariance.
+
+[Surprise]{.glossary-head data-term="surprise"}
+: The realized value of a release minus what the model expected immediately beforehand. In a Kalman update, surprise is another name for the innovation.
+
+[Vintage]{.glossary-head data-term="vintage"}
+: A snapshot of all data values available as of a particular release date, including the missing cells and revisions known then. Two vintages may contain different values for the same reference period.
+:::

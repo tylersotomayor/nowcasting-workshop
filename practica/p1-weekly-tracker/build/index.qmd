@@ -10,7 +10,7 @@ execute:
   warning: false
 format:
   html:
-    include-after-body: ../../../sessions/notes-font-toggle.html
+    include-after-body: ../../../sessions/notes-chapter.html
     code-fold: show
     code-tools: true
 ---
@@ -150,7 +150,7 @@ print(f"tracker = {a:.2f} + {b:.2f} × factor   (pre-2020 quarterly R² = {r2:.2
 #| fig-cap: "The four-series tracker against the official ten-series WEI. One factor, public data only."
 import matplotlib.pyplot as plt
 
-INK, MUT, BLUE, ORANGE = "#52514e", "#898781", "#2a78d6", "#eb6834"
+INK, MUT, BLUE, ORANGE = "#52514e", "#898781", "#2a78d6", "#d9601f"
 def style(ax):
     for side in ("top", "right"): ax.spines[side].set_visible(False)
     for side in ("left", "bottom"): ax.spines[side].set_color(MUT)

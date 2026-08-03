@@ -5,7 +5,7 @@ css: [../../sessions/notes-ebook.css]
 bibliography: ../../sessions/01-state-space-kalman/references.bib
 format:
   html:
-    include-after-body: ../../sessions/notes-font-toggle.html
+    include-after-body: ../../sessions/notes-chapter.html
 ---
 
 ::: {.callout-tip}

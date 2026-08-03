@@ -36,10 +36,9 @@
   // the stock subtitle and Author/Published grid, so they never flash.
   root.setAttribute("data-notes-opener", "");
 
-  // The session notes author the subtitle as a pair, "Session 1 · Lecture
-  // notes": the left half becomes the kicker, the right half the strand on the
-  // course line. Pages with a plain subtitle ("Practicum brief") get no kicker
-  // and put the whole subtitle on the course line.
+  // A plain "Session N" subtitle becomes the kicker. A paired subtitle such as
+  // "Session N · Supplement" uses the left half as the kicker and the right
+  // half as a strand on the course line. Other plain subtitles remain strands.
   var subEl = header.querySelector(".subtitle");
   var kicker = "", strand = "";
   if (subEl) {
@@ -48,6 +47,8 @@
     if (i > -1) {
       kicker = sub.slice(0, i).trim();
       strand = sub.slice(i + 1).trim();
+    } else if (/^Session\s+\d+$/i.test(sub)) {
+      kicker = sub;
     } else {
       strand = sub;
     }
@@ -98,8 +99,12 @@
     );
 
     if (heads.length) {
-      // "Contents of this session" / "…practicum", from the kicker's first word
-      var unit = kicker ? kicker.split(/\s+/)[0].toLowerCase() : "";
+      // "Contents of this session" / "…practicum" / "…companion". The
+      // solutions manual keeps "Session 1" as its kicker, so its title supplies
+      // the more useful unit label.
+      var unit = /solutions?/i.test(titleEl.textContent)
+        ? "companion"
+        : (kicker ? kicker.split(/\s+/)[0].toLowerCase() : "");
       var nav = el("nav", "nw-contents");
       nav.appendChild(el("span", "lab",
         unit ? "Contents of this " + unit : "Contents"));
@@ -158,6 +163,72 @@
         /^(\s*)(Figure|Table|Listing)((?:&nbsp;|&#160;|\s| )+)([\d.]+)\s*:\s*/,
         '$1<span class="nw-caplabel">$2$3$4.</span> '
       );
+    });
+  }
+
+  // ---------- 9. glossary and explanatory-footnote popovers ----------
+  // Glossary definitions are read from the definition list at the end of the
+  // session. A term and its popup therefore share one authored definition.
+  // Standard footnotes remain standard footnotes; the same note is also
+  // attached to its marked word for readers who hover or focus that word.
+  function cleanClone(node) {
+    var clone = el("div", "nw-popover-body");
+    clone.innerHTML = node.innerHTML;
+    clone.querySelectorAll(".footnote-back, a[role='doc-backlink']")
+      .forEach(function (n) { n.remove(); });
+    return clone;
+  }
+
+  function popover(label, body) {
+    var wrap = el("div", "nw-popover");
+    wrap.appendChild(el("span", "nw-popover-label", label));
+    wrap.appendChild(body);
+    return wrap;
+  }
+
+  function attachTip(target, label, bodyFn) {
+    if (!window.tippy) return;
+    target.setAttribute("tabindex", "0");
+    window.tippy(target, {
+      content: function () { return popover(label, bodyFn()); },
+      allowHTML: true,
+      interactive: true,
+      appendTo: function () { return document.body; },
+      placement: "bottom-start",
+      maxWidth: 390,
+      trigger: "mouseenter focus click",
+      theme: "nw-term-popover"
+    });
+  }
+
+  if (main) {
+    var glossary = {};
+    main.querySelectorAll(".glossary-head[data-term]").forEach(function (head) {
+      var dt = head.closest("dt");
+      var dd = dt && dt.nextElementSibling;
+      if (!dd || dd.tagName !== "DD") return;
+      glossary[head.dataset.term] = {
+        label: head.textContent.trim(),
+        body: dd
+      };
+    });
+
+    main.querySelectorAll(".glossary-term[data-term]").forEach(function (term) {
+      var entry = glossary[term.dataset.term];
+      if (!entry) return;
+      attachTip(term, entry.label, function () { return cleanClone(entry.body); });
+    });
+
+    main.querySelectorAll(".footnote-term").forEach(function (term) {
+      var ref = term.nextElementSibling;
+      while (ref && !(ref.matches && ref.matches("a[role='doc-noteref']"))) {
+        if (ref.nodeType === 1) break;
+        ref = ref.nextSibling;
+      }
+      if (!ref || !ref.matches || !ref.matches("a[role='doc-noteref']")) return;
+      var note = document.querySelector(ref.getAttribute("href"));
+      if (!note) return;
+      attachTip(term, "Note", function () { return cleanClone(note); });
     });
   }
 })();

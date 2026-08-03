@@ -25,6 +25,12 @@ $endif$
 $if(contents-label)$
 \def\nwContentsLabel{$contents-label$}
 $endif$
+$if(contents-index)$
+\def\nwHasIndex{1}
+$endif$
+$if(contents-depth)$
+\def\nwContentsDepth{$contents-depth$}
+$endif$
 $if(epigraph)$
 \def\nwEpigraph{$epigraph$}
 $endif$

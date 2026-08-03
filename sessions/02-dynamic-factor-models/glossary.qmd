@@ -1,0 +1,37 @@
+::: {.session-glossary}
+[Common share]{.glossary-head data-term="common-share"}
+: The portion of a series' variance explained by common factors rather than its idiosyncratic component. Indicators with larger common shares ordinarily carry more information about aggregate activity.
+
+[Comovement]{.glossary-head data-term="comovement"}
+: The tendency of economic series to rise and fall together. Dynamic factor models summarize that shared variation with a small number of common factors.
+
+[Dynamic factor model]{.glossary-head data-term="dynamic-factor-model"}
+: A model in which many observed series load on a few common factors that evolve over time. Factor dynamics make the model useful for forecasting and state-space filtering handles the ragged edge.
+
+[EM estimator]{.glossary-head data-term="em-estimator"}
+: An iterative estimator that alternates between forming expected latent-state sufficient statistics and maximizing parameters given those statistics. In state-space models, its expectation step uses a Kalman smoother.
+
+[Factor loading]{.glossary-head data-term="factor-loading"}
+: A coefficient connecting an observed series to a common factor. Its sign and magnitude describe how the series moves with the factor under the chosen normalization.
+
+[Idiosyncratic component]{.glossary-head data-term="idiosyncratic-component"}
+: The part of an observed series not explained by the common factors. It contains series-specific shocks, measurement error, and other variation that is not broadly shared.
+
+[Normalization]{.glossary-head data-term="normalization"}
+: A restriction on factor scale, sign, or rotation that selects one representation from many observationally equivalent factorizations. It makes reported factors and loadings interpretable without changing fitted data.
+
+[Principal components]{.glossary-head data-term="principal-components"}
+: A method that estimates a low-dimensional factor space by finding linear combinations that explain the greatest sample variance. It is fast and useful on balanced panels but does not itself model dynamics or ragged missingness.
+
+[Rotation]{.glossary-head data-term="rotation"}
+: An invertible transformation of factors paired with the offsetting transformation of loadings. Rotated factors fit exactly the same observed data, which is why a normalization is required.
+
+[Static factor model]{.glossary-head data-term="static-factor-model"}
+: A contemporaneous representation in which observed series equal factor loadings times common factors plus idiosyncratic components. It describes comovement but, by itself, does not specify how factors evolve.
+
+[Two-step estimator]{.glossary-head data-term="two-step-estimator"}
+: A procedure that first estimates factors and parameters on a balanced panel, then holds those estimates fixed while filtering the full ragged panel. It trades some efficiency for speed, transparency, and operational stability.
+
+[Weekly economic tracker]{.glossary-head data-term="weekly-economic-tracker"}
+: A high-frequency index designed to summarize current aggregate activity from weekly indicators. Its units, transformation window, and release calendar must be stated before interpreting it as growth.
+:::

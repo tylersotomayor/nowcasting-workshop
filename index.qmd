@@ -34,14 +34,14 @@ format:
 
 <div class="nw-sessions">
   <h2>Course schedule</h2>
-  <div class="nw-row"><span class="n">01</span><span class="t"><a href="sessions/01-state-space-kalman/notes.html">The nowcasting problem · state space &amp; the Kalman filter</a></span><span class="p">P0 — the sealed envelope</span></div>
-  <div class="nw-row"><span class="n">02</span><span class="t">Dynamic factor models · weekly economic trackers</span><span class="p">P1 — a weekly tracker from FRED</span></div>
-  <div class="nw-row"><span class="n">03</span><span class="t">Seasonal adjustment at high frequency</span><span class="p">P2 — hourly electricity load</span></div>
-  <div class="nw-row"><span class="n">04</span><span class="t">Text as data · LLM sentiment indicators</span><span class="p">P3 — a daily sentiment index</span></div>
-  <div class="nw-row"><span class="n">05</span><span class="t">ML for time series · foundation models</span><span class="p">P4 — the foundation-model horse race</span></div>
-  <div class="nw-row"><span class="n">06</span><span class="t">Nonlinear tools · Markov switching, MIDAS, growth-at-risk</span><span class="p">—</span></div>
-  <div class="nw-row"><span class="n">07</span><span class="t">Capstone sprint · assembling the dashboard</span><span class="p">capstone build</span></div>
-  <div class="nw-row"><span class="n">08</span><span class="t">Demo day · nowcasts vs. the pros</span><span class="p">capstone ships</span></div>
+  <div class="nw-row"><span class="n">01</span><span class="t"><a href="sessions/01-state-space-kalman/notes.html">The Nowcasting Problem · State Space &Amp; the Kalman Filter</a></span><span class="p">P0 — the sealed envelope</span></div>
+  <div class="nw-row"><span class="n">02</span><span class="t">Dynamic Factor Models · Weekly Economic Trackers</span><span class="p">P1 — a weekly tracker from FRED</span></div>
+  <div class="nw-row"><span class="n">03</span><span class="t">Seasonal Adjustment at High Frequency</span><span class="p">P2 — hourly electricity load</span></div>
+  <div class="nw-row"><span class="n">04</span><span class="t">Text as Data · LLM Sentiment Indicators</span><span class="p">P3 — a daily sentiment index</span></div>
+  <div class="nw-row"><span class="n">05</span><span class="t">ML for Time Series · Foundation Models</span><span class="p">P4 — the foundation-model horse race</span></div>
+  <div class="nw-row"><span class="n">06</span><span class="t">Nonlinear Tools · Markov Switching, MIDAS, Growth-at-Risk</span><span class="p">—</span></div>
+  <div class="nw-row"><span class="n">07</span><span class="t">Capstone Sprint · Assembling the Dashboard</span><span class="p">capstone build</span></div>
+  <div class="nw-row"><span class="n">08</span><span class="t">Demo Day · Nowcasts vs. the Pros</span><span class="p">capstone ships</span></div>
 </div>
 
 <div class="nw-cap">

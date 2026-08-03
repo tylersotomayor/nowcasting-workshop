@@ -330,6 +330,61 @@ main.content a:hover {
   text-underline-offset: 2px;
 }
 
+/* ————— glossary and explanatory-footnote terms —————
+   A dotted underline signals that the word itself carries supplementary
+   material. Glossary terms remain bold, as they are in the printed notes;
+   footnoted terms stay roman so the two kinds of apparatus are distinct. */
+
+main.content .glossary-term,
+main.content .footnote-term {
+  text-decoration-line: underline;
+  text-decoration-style: dotted;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.18em;
+  cursor: help;
+}
+main.content .glossary-term { font-weight: 700; }
+main.content .glossary-term:focus-visible,
+main.content .footnote-term:focus-visible {
+  outline: 2px solid var(--accent, #002fa7);
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+
+.tippy-box[data-theme~="nw-term-popover"] {
+  font-family: var(--notes-serif, Georgia, serif);
+  font-size: 0.93rem;
+  line-height: 1.45;
+  text-align: left;
+  color: var(--ink, #14161a);
+  background: var(--bs-body-bg, #fff);
+  border: 1px solid var(--hairline, #d8dadd);
+  border-radius: 0.2rem;
+  box-shadow: 0 0.4rem 1.2rem rgb(0 0 0 / 14%);
+}
+.tippy-box[data-theme~="nw-term-popover"] .tippy-content { padding: 0.7rem 0.8rem; }
+.tippy-box[data-theme~="nw-term-popover"] > .tippy-arrow { color: var(--bs-body-bg, #fff); }
+.tippy-box[data-theme~="nw-term-popover"] .nw-popover-label {
+  display: block;
+  margin-bottom: 0.25rem;
+  font-weight: 700;
+}
+.tippy-box[data-theme~="nw-term-popover"] .nw-popover-body > :last-child {
+  margin-bottom: 0;
+}
+
+main.content .session-glossary dl { margin-top: 1rem; }
+main.content .session-glossary dt {
+  float: none;
+  margin-top: 0.72rem;
+  font-weight: 700;
+}
+main.content .session-glossary dd {
+  margin-left: var(--notes-indent);
+  margin-bottom: 0.5rem;
+}
+main.content .session-glossary dd > p { margin: 0; }
+
 /* wide display math scrolls inside its own box, never under the sidebar */
 main.content .katex-display {
   overflow-x: auto;
@@ -413,6 +468,47 @@ main.content .exercise {
 }
 main.content .exercise > p:first-child {
   text-indent: calc(-1 * var(--notes-indent));
+}
+
+main.content h3.exercise-title {
+  margin-top: 1.55rem;
+  margin-bottom: 0.35rem;
+  font-size: 1.12rem;
+  line-height: 1.3;
+}
+
+main.content h3.exercise-title + .exercise {
+  margin-top: 0;
+}
+
+/* On the web these are Quarto's native collapsible callouts. The main notes
+   PDF removes the wrapper in the Lua filter; the companion PDF prints the same
+   authored material in full. */
+main.content .solution-material {
+  margin: 0.35rem 0 1.55rem var(--notes-indent);
+}
+
+main.content .solution-material .callout.callout-titled {
+  margin: 0.48rem 0;
+  padding: 0.3rem 0 0.4rem 0.9rem;
+  border-left: 1px solid var(--hairline, #d8dadd);
+}
+
+main.content .solution-material .callout.callout-titled .callout-header {
+  padding: 0.08rem 0;
+  cursor: pointer;
+}
+
+main.content .solution-material .callout.callout-titled .callout-body-container {
+  padding-top: 0.45rem;
+}
+
+main.content .solution-material .exercise-hint {
+  border-left-style: dotted;
+}
+
+main.content .solution-material .exercise-solution {
+  border-left-width: 2px;
 }
 
 /* ————— quotations ————— */

@@ -22,6 +22,38 @@ format:
 
 $$\hat{y}_{Q\mid t} = \mathbb{E}\left[\, y_Q \mid \Omega_t \,\right]$$
 
+## Forecast, nowcast, or backcast? {.smaller}
+
+The name depends on where the target's **reference period** sits relative to
+the information cutoff.
+
+| Target period at cutoff $r$ | Name | Question |
+|---|---|---|
+| Future | **Forecast** | What will happen? |
+| Current or recently ended | **Nowcast** | What is happening now? |
+| Earlier but incomplete | **Backcast** | What was happening then? |
+
+::: {.fragment}
+The model can be identical in all three cases. What changes is the target date
+relative to the information available at vintage $r$.
+:::
+
+## Every release lives on two clocks {.smaller}
+
+| Clock | What it records |
+|---|---|
+| **Reference period** | When the economic activity occurred |
+| **Release date** | When a value for that period became public |
+
+- A **vintage** is the dataset available at one chosen cutoff date.
+- July payroll employment may be released in August and revised in September.
+- It always measures July—but the value visible to the forecaster changes.
+
+::: {.fragment}
+**Real-time rule:** place a value in the model by reference period; admit it to
+the information set only on its release date.
+:::
+
 ## Three things make it hard
 
 1. **Mixed frequency** — quarterly target, monthly/weekly/daily indicators
@@ -82,7 +114,9 @@ $K$ = **how much attention this release deserves** — derived, not assumed.
 
 ## Why nowcasters love this machine
 
-- **Missing data costs nothing** — no observation? skip the update, let uncertainty fan out. *That is the ragged edge, solved.*
+- **Missing observations are handled directly** — no release? skip that update
+  and let uncertainty fan out. The release calendar determines which rows are
+  available at each vintage.
 - **News decomposition** — updates are linear in surprises, so nowcast revisions attribute *exactly* to each release ("claims moved it $-0.2$pp")
 - **Likelihood for free** — the same recursion delivers ML estimation
 
@@ -107,6 +141,18 @@ use the five labs in order:
 3. build a real-time data vintage;
 4. aggregate monthly growth into quarterly GDP; and
 5. decompose a nowcast revision into release news.
+
+
+## Exercises, hints, and worked solutions
+
+1. Start with the [Session 1 exercises](notes.qmd#exercises).
+2. Open **Hint** only when you need a direction.
+3. Compare your work with the **Detailed solution**, which explains every step
+   and the intuition behind it.
+
+The website keeps both panels collapsed. The
+[solutions companion](solutions.qmd) also provides a printable PDF with all 10
+hints and solutions expanded.
 
 ## Next session
 
